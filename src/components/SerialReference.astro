@@ -1,3 +1,7 @@
+---
+import { DEVICE_CATALOG } from "../data/devices/index.ts";
+const serial = DEVICE_CATALOG.serial;
+---
 <div id="serial-reference-view" class="view-section" hidden>
   <section class="card">
     <div class="row spread">
@@ -30,6 +34,7 @@
       <h2>Known Supported Software Setup</h2>
       <p class="small muted">
         HaliKey Serial appears as an FTDI USB Serial Port (Windows may require <a href="https://ftdichip.com/drivers/vcp-drivers/" target="_blank" rel="noopener">FTDI VCP drivers ↗</a>). iOS/iPadOS and web browsers cannot read serial flow-control lines — use HaliKey MIDI/MIDI+ or Pro for those platforms.
+        See step-by-step screenshots in the <a href={serial.userGuideUrl} target="_blank" rel="noopener">{serial.userGuideLabel} (§6.2.2) ↗</a>.
       </p>
       <div class="table-scroll">
         <table class="serial-software-table">

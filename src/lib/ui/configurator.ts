@@ -394,7 +394,7 @@ export function initConfigurator({
       $("config-page-intro-lead").textContent = "HaliKey Serial uses FTDI hardware flow-control lines (CTS, DSR, DCD) with no firmware to configure —";
       $("config-page-intro-tail").textContent = "see the TRS pinout and software setup below, or test CTS / DSR / DCD signals in the";
       $("link-user-guide").href = profile.userGuideUrl;
-      $("link-user-guide").textContent = "HaliKey User Guide (PDF) ↗";
+      $("link-user-guide").textContent = `${profile.userGuideLabel} ↗`;
       $("link-product-page").href = profile.productUrl;
       $("link-product-page").textContent = "HaliKey Product Page ↗";
       if (!serialPanelMounted) {
@@ -422,7 +422,7 @@ export function initConfigurator({
         : "Configure your HaliKey MIDI 3.5mm TRS jack, /ptttip parallel PTT, Status LED, and stored CW messages —";
     $("config-page-intro-tail").innerHTML = "save presets locally, share native <code>/dump</code> scripts, or connect over USB Serial (Chrome/Edge) or to the built-in";
     $("link-user-guide").href = profile.userGuideUrl;
-    $("link-user-guide").textContent = profile.id === "pro" ? "Pro User Guide (PDF) ↗" : "MIDI User Guide (PDF) ↗";
+    $("link-user-guide").textContent = `${profile.userGuideLabel} ↗`;
     $("link-product-page").href = profile.productUrl;
     $("link-product-page").textContent = `${profile.shortName} Product Page ↗`;
     $("btn-write-device").textContent = `Write to ${profile.shortName}`;

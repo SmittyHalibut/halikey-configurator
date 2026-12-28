@@ -1,7 +1,8 @@
 ---
-import { DEVICE_LIST, PRIMARY_DEVICE_LIST } from "../data/devices/index.ts";
+import { DEVICE_CATALOG, DEVICE_LIST, PRIMARY_DEVICE_LIST } from "../data/devices/index.ts";
 import iambicPaddleSvg from "../assets/devices/iambic-paddle.svg?raw";
 import DeviceCard from "./DeviceCard.astro";
+const pro = DEVICE_CATALOG.pro;
 ---
 <section id="view-simulator" class="view-section" aria-label="HaliKey Interactive Simulator" hidden>
   <div class="page-intro">
@@ -58,6 +59,7 @@ import DeviceCard from "./DeviceCard.astro";
         ))}
       </div>
       <span class="badge badge-accent" id="sim-midi-match-badge" hidden></span>
+      <a class="small sim-guide-link" id="sim-link-user-guide" href={pro.userGuideUrl} target="_blank" rel="noopener">{pro.userGuideLabel} ↗</a>
     </div>
 
     <div class="sim-top-grid">

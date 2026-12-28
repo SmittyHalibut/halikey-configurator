@@ -99,6 +99,7 @@ export function mountMidiLayout(container: HTMLElement, deviceModel: "midi" | "m
 
   const ledWidget = createLedWidget({
     showColorChips: true,
+    deviceModel,
     onPreviewColor: (color) => {
       previewLedColor = color;
       if (latestCtx) updatePanel(latestCtx);
@@ -210,10 +211,11 @@ export function mountMidiLayout(container: HTMLElement, deviceModel: "midi" | "m
     {
       title: "Paddles Stop Message (/interrupt)",
       body: "When On (default), tapping your paddle or straight key immediately stops a stored CW message in flight. Turn Off if you'd rather your paddles do nothing while a message is sending.",
+      guide: { device: deviceModel, section: "§5.2.2" },
     },
   );
-  const speedWidget = createSpeedWidget({ hasSpeedKnob: false, compact: true });
-  const pttTimingWidget = createPttTimingWidget({ scopeLabel: "stored CW messages", compact: true });
+  const speedWidget = createSpeedWidget({ hasSpeedKnob: false, compact: true, deviceModel });
+  const pttTimingWidget = createPttTimingWidget({ scopeLabel: "stored CW messages", compact: true, deviceModel });
 
   const playbackGrid = document.createElement("div");
   playbackGrid.className = "midi-playback-grid";
@@ -223,7 +225,7 @@ export function mountMidiLayout(container: HTMLElement, deviceModel: "midi" | "m
   root.append(msgCard);
 
   // --- 3. Advanced Signal & Diagnostics (collapsed unless modified) ---
-  const advDrawer = createAdvancedDiagnosticsDrawer();
+  const advDrawer = createAdvancedDiagnosticsDrawer(deviceModel);
   root.append(advDrawer.element);
 
   container.append(root);

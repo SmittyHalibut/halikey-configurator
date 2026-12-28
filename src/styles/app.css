@@ -1769,6 +1769,17 @@ body.has-sticky-save-bar .app-shell {
   margin: 0;
   color: var(--muted);
 }
+.info-pop-guide-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.sim-guide-link {
+  margin-left: auto;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
 .default-pill {
   font: 600 0.72rem var(--font-mono);

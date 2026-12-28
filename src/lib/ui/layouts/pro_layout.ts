@@ -152,6 +152,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     createInfoPopover(
       "Choosing a Keyer Mode (/mode)",
       "Iambic B (default) and Iambic A run the keyer inside HaliKey Pro with ~2 ms local sidetone and send Straight Key (MIDI Note 30) — the best choice whenever your radio software accepts a straight key. Use Software Keyer (Notes 20 & 21, ~20–30 ms computer sidetone) only if your software requires raw paddles, or Straight Key when using a straight key or bug.",
+      { device: "pro", section: "§5.1" },
     ),
   );
   const modeMetaRight = document.createElement("div");
@@ -202,6 +203,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     {
       title: "Iambic A Element Memory (/amemory)",
       body: "Only applies in Iambic A mode. When On (default), tapping the opposite paddle while an element is sending queues that element; turn Off for strict classic Curtis-A behavior with no element memory.",
+      guide: { device: "pro", section: "§10.4" },
     },
   );
   const swmsgSwitch = createSettingSwitch(
@@ -211,6 +213,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     {
       title: "Messages in Software Keyer Mode (/swmsg)",
       body: "Lets stored CW messages (/msg 1–4) still transmit as Straight Key events (MIDI Note 30) while your paddles keep sending raw paddle notes (20 & 21). Your computer software makes the sidetone during /sendmsg, while /playmsg still plays local sidetone in your headphones.",
+      guide: { device: "pro", section: "§7.3" },
     },
   );
   modeDepRow.append(amemorySwitch.element, swmsgSwitch.element);
@@ -256,6 +259,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     createInfoPopover(
       "Front Volume Knob Mixing (/volmode)",
       "Your headphones receive a mix of computer RX audio and HaliKey Pro sidetone. Independent Knobs (usb, default) lets the USB knob control RX audio and the Morse knob control sidetone separately. Master + Relative (all) lets you dial in the relative sidetone mix once with the Morse knob, then use the USB knob as one master volume for everything.",
+      { device: "pro", section: "§6.2" },
     ),
   );
   const mixerRight = document.createElement("div");
@@ -337,6 +341,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     {
       title: "Hardware Sidetone (/sidetone)",
       body: "In Iambic and Straight Key modes, HaliKey Pro generates ~2–3 ms sidetone right in your headphones with zero internet delay — remember to turn off CW sidetone in your radio software so you don't hear double. Turn off if you prefer your software's sidetone. In Software Keyer mode, your computer software must generate live sidetone.",
+      guide: { device: "pro", section: "§5.3" },
     },
   );
   const beepBtn = document.createElement("button");
@@ -372,6 +377,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     createInfoPopover(
       "Sidetone Pitch (/tone)",
       "Frequency of HaliKey Pro's built-in CW sidetone in Hertz (default 600 Hz). Most CW operators prefer 450–700 Hz. The OLED menu adjusts 300–1500 Hz; USB Serial accepts 10–4000 Hz.",
+      { device: "pro", section: "§5.3 & §10.4" },
     ),
   );
   const toneMetaRight = document.createElement("div");
@@ -431,6 +437,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     createInfoPopover(
       "Keying Envelope Ramp (/ramp)",
       "Rise and fall fade time (1–20 ms, default 5 ms) applied to HaliKey Pro's headphone sidetone edges. Shorter values (1–2 ms) sound snappier with more key click; 5–8 ms is clean and crisp; 15–20 ms noticeably softens fast dits. Click Test sidetone above to compare.",
+      { device: "pro", section: "§10.4" },
     ),
   );
   const rampMetaRight = document.createElement("div");
@@ -559,6 +566,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     createInfoPopover(
       "OHIS Headset Port (ohis.org)",
       "Standard OHIS RJ45 port for OHIS headsets or adapters (such as HHI User Pro or OHIS User Adapter Kit), carrying stereo headphones, electret mic bias, and Pin 2 PTT. Important: the CTIA 3.5mm and OHIS headset ports are wired in parallel — only plug into one or the other, never both.",
+      { device: "pro", section: "§3.2 & §10.8" },
     ),
   );
   const ohisSub = document.createElement("div");
@@ -665,6 +673,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     {
       title: "Paddles Stop Message (/interrupt)",
       body: "When On (default), tapping your paddle or straight key immediately stops a stored CW message in flight — handy when someone answers your CQ early. Turn Off if you'd rather your paddles do nothing until the message finishes.",
+      guide: { device: "pro", section: "§7.2" },
     },
   );
   const messagesWidget = createMessagesWidget({ pairWithButtons: true, compact: false });

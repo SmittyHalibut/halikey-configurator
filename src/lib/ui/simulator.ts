@@ -265,6 +265,11 @@ export function initSimulator({
     );
 
     $("sim-hw-title").textContent = `Simulated ${profile.name}`;
+    const simGuideLink = $("sim-link-user-guide");
+    if (simGuideLink) {
+      simGuideLink.href = profile.userGuideUrl;
+      simGuideLink.textContent = `${profile.userGuideLabel} ↗`;
+    }
     $("btn-sim-connect-config").hidden = isSerial;
     $("btn-sim-power-cycle").hidden = isSerial;
     $("sim-rx-audio-wrap").hidden = !profile.hasAudio;

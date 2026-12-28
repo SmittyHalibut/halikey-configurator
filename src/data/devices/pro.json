@@ -13,7 +13,7 @@
   "productUrl": "https://electronics.halibut.com/product/halikey-pro/",
   "productLabel": "Pro Product Page",
   "userGuideUrl": "https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf",
-  "userGuideLabel": "Pro User Guide (PDF)",
+  "userGuideLabel": "HaliKey Pro User Guide (PDF)",
   "usbPid": 4301,
   "hasFirmware": true,
   "hasAudio": true,

@@ -1,6 +1,8 @@
 ---
-import { PRIMARY_DEVICE_LIST } from "../data/devices/index.ts";
+import { DEVICE_CATALOG, PRIMARY_DEVICE_LIST } from "../data/devices/index.ts";
 import DeviceCard from "./DeviceCard.astro";
+const proGuide = DEVICE_CATALOG.pro;
+const midiGuide = DEVICE_CATALOG.midi;
 ---
 <section id="view-launchpad" class="view-section" aria-label="HaliKey Start Screen">
   <div class="launch-hero">
@@ -8,6 +10,11 @@ import DeviceCard from "./DeviceCard.astro";
     <p class="muted">
       Configure your HaliKey over USB, update firmware, or explore presets and wiring right in your browser.
     </p>
+    <div class="intro-links">
+      <a href={proGuide.userGuideUrl} target="_blank" rel="noopener">{proGuide.userGuideLabel} ↗</a>
+      <a href={midiGuide.userGuideUrl} target="_blank" rel="noopener">HaliKey MIDI &amp; Serial User Guide (PDF) ↗</a>
+      <a href="https://electronics.halibut.com/docs/" target="_blank" rel="noopener">All Halibut Docs ↗</a>
+    </div>
   </div>
 
   <section class="card launch-connect-card" aria-labelledby="launch-connect-h">
