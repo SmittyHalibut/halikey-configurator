@@ -19,9 +19,9 @@ export const USB_PID_MIDI = 0x10cc; // Alternate HaliKey MIDI PID (if present)
 export const DEFAULT_FIRMWARE_VERSION = "2026-12-21.0";
 
 export const KEYER_MODES = Object.freeze([
-  { id: "b", label: "Iambic B", oledLabel: "Iambic B", description: "Hardware iambic keyer (Mode B, default). Sends MoMIDI Note 30 (Straight Key) with ~2ms sidetone." },
-  { id: "a", label: "Iambic A", oledLabel: "Iambic A", description: "Hardware iambic keyer (Mode A). Sends MoMIDI Note 30 (Straight Key) with ~2ms sidetone." },
-  { id: "straight", label: "Straight Key", oledLabel: "Straight Key", description: "Direct contact closure for a straight key or bug. Sends Note 30 with ~2ms sidetone." },
+  { id: "b", label: "Iambic B", oledLabel: "Iambic B", description: "Hardware iambic keyer (Mode B, default). Sends MoMIDI Note 30 (Straight Key) with near-instantaneous local sidetone (~2 ms latency)." },
+  { id: "a", label: "Iambic A", oledLabel: "Iambic A", description: "Hardware iambic keyer (Mode A). Sends MoMIDI Note 30 (Straight Key) with near-instantaneous local sidetone (~2 ms latency)." },
+  { id: "straight", label: "Straight Key", oledLabel: "Straight Key", description: "Direct contact closure for a straight key or bug. Sends Note 30 with near-instantaneous local sidetone (~2 ms latency)." },
   { id: "sw", label: "Software Keyer", oledLabel: "Software", description: "Backwards-compatible with HaliKey MIDI. Sends raw Notes 20 & 21 to computer software keyer." },
 ]);
 
@@ -215,7 +215,7 @@ export const SETTING_DEFS = Object.freeze([
   { key: "timing", category: "keyer", label: "MoMIDI Timing", menu: null, command: "/timing", type: "bool", default: true, help: "Include inter-event millisecond timing metadata in MoMIDI output." },
 
   // Audio & Side-Tone (HaliKey Pro only)
-  { key: "sidetone", category: "audio", label: "Local Side-Tone", menu: "Audio > Sidetone", command: "/sidetone", type: "bool", default: true, help: "Generate ~2ms hardware sidetone in Iambic and Straight Key modes. Turn off if your software generates sidetone." },
+  { key: "sidetone", category: "audio", label: "Local Side-Tone", menu: "Audio > Sidetone", command: "/sidetone", type: "bool", default: true, help: "Generate near-instantaneous hardware sidetone (~2 ms latency) in Iambic and Straight Key modes. Turn off if your software generates sidetone." },
   { key: "tone", category: "audio", label: "Side-Tone Frequency", menu: "Audio > Tone", command: "/tone", type: "int", min: 10, max: 4000, menuMin: 300, menuMax: 1500, unit: "Hz", default: 600, help: "Side-tone pitch in Hz (10 to 4000 Hz via serial; 300 to 1500 Hz in OLED menu)." },
   { key: "ramp", category: "audio", label: "Side-Tone Rise/Fall Ramp", menu: "Audio > Ramp", command: "/ramp", type: "int", min: 1, max: 20, unit: "ms", default: 5, help: "Keying envelope edge shaping time to prevent key clicks (1 to 20 ms)." },
   { key: "volmode", category: "audio", label: "USB Volume Knob Mode", menu: "Audio > USB knob", command: "/volmode", type: "enum", options: VOLUME_MODES.map((v) => v.id), default: "usb", help: "'usb' adjusts computer audio independently; 'all' makes USB knob master volume with Morse relative." },

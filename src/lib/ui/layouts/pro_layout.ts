@@ -44,9 +44,9 @@ function svgEl(tag: string, attrs: Record<string, string | number> = {}, text?: 
 }
 
 const MODE_DESCRIPTIONS: Record<string, { badge: string; detail: string }> = {
-  b: { badge: "Note 30 · ~2ms sidetone", detail: "Squeeze finishes the opposite element after release." },
-  a: { badge: "Note 30 · ~2ms sidetone", detail: "Stops cleanly on release (optional element memory)." },
-  straight: { badge: "Note 30 · ~2ms sidetone", detail: "Direct straight key closure on Tip / Left Paddle." },
+  b: { badge: "Note 30 · Local sidetone", detail: "Squeeze finishes the opposite element after release." },
+  a: { badge: "Note 30 · Local sidetone", detail: "Stops cleanly on release (optional element memory)." },
+  straight: { badge: "Note 30 · Local sidetone", detail: "Direct straight key closure on Tip / Left Paddle." },
   sw: { badge: "Notes 20 & 21 · Computer keyer", detail: "Sends raw paddles to software; no live hardware sidetone." },
 };
 
@@ -151,7 +151,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
     modeLblTxt,
     createInfoPopover(
       "Choosing a Keyer Mode (/mode)",
-      "Iambic B (default) and Iambic A run the keyer inside HaliKey Pro with ~2 ms local sidetone and send Straight Key (MIDI Note 30) — the best choice whenever your radio software accepts a straight key. Use Software Keyer (Notes 20 & 21, ~20–30 ms computer sidetone) only if your software requires raw paddles, or Straight Key when using a straight key or bug.",
+      "Iambic B (default) and Iambic A run the keyer inside HaliKey Pro with near-instantaneous local sidetone (~2 ms latency) and send Straight Key (MIDI Note 30) — the best choice whenever your radio software accepts a straight key. Use Software Keyer (Notes 20 & 21, with higher-latency ~20–30 ms computer sidetone) only if your software requires raw paddles, or Straight Key when using a straight key or bug.",
       { device: "pro", section: "§5.1" },
     ),
   );
@@ -231,7 +231,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const audioHead = document.createElement("div");
   audioHead.className = "row spread";
   const audioHeadText = document.createElement("div");
-  audioHeadText.innerHTML = `<h2>2. Headphone Audio &amp; Volume Knobs</h2><p class="small muted">Built-in ~2 ms hardware sidetone generator and USB/Morse front knob mixing into CTIA &amp; OHIS headsets.</p>`;
+  audioHeadText.innerHTML = `<h2>2. Headphone Audio &amp; Volume Knobs</h2><p class="small muted">Near-instantaneous built-in hardware sidetone (~2 ms latency) and USB/Morse front knob mixing into CTIA &amp; OHIS headsets.</p>`;
   const audioIncBtn = document.createElement("button");
   audioIncBtn.type = "button";
   audioIncBtn.className = "btn btn-ghost btn-sm partial-bulk-btn";
@@ -337,10 +337,10 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const sideSwitch = createSettingSwitch(
     "sidetone",
     "Hardware Sidetone (/sidetone)",
-    "Hear ~2 ms CW tone in CTIA & OHIS headphones.",
+    "Hear near-instantaneous local CW sidetone in CTIA & OHIS headphones (~2 ms latency).",
     {
       title: "Hardware Sidetone (/sidetone)",
-      body: "In Iambic and Straight Key modes, HaliKey Pro generates ~2–3 ms sidetone right in your headphones with zero internet delay — remember to turn off CW sidetone in your radio software so you don't hear double. Turn off if you prefer your software's sidetone. In Software Keyer mode, your computer software must generate live sidetone.",
+      body: "In Iambic and Straight Key modes, HaliKey Pro generates near-instantaneous local sidetone (~2–3 ms latency) right in your headphones with zero internet delay — remember to turn off CW sidetone in your radio software so you don't hear double. Turn off if you prefer your software's sidetone. In Software Keyer mode, your computer software must generate live sidetone.",
       guide: { device: "pro", section: "§5.3" },
     },
   );

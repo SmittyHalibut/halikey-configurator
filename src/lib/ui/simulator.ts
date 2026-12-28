@@ -251,7 +251,7 @@ export function initSimulator({
 
     $("sim-page-heading").textContent = `Interactive ${profile.name} Simulator`;
     $("sim-page-desc").textContent = profile.id === "pro"
-      ? "Behavioral simulation of HaliKey Pro v3.0: live iambic keying, ~2ms hardware sidetone, USB/Morse volume mixing, OLED menu, plug short detection, and MoMIDI output."
+      ? "Behavioral simulation of HaliKey Pro v3.0: live iambic keying, near-instantaneous hardware sidetone (~2 ms latency), USB/Morse volume mixing, OLED menu, plug short detection, and MoMIDI output."
       : profile.id === "midi-plus"
         ? "Behavioral simulation of HaliKey MIDI+: 3-input TRRS jack, boot-time TRS Sleeve short detection, stored CW messages over Note 30, single RGB Status LED, and MoMIDI output."
         : profile.id === "serial"
