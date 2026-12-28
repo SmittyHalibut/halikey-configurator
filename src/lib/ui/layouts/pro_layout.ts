@@ -231,7 +231,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const audioHead = document.createElement("div");
   audioHead.className = "row spread";
   const audioHeadText = document.createElement("div");
-  audioHeadText.innerHTML = `<h2>2. Headphone Audio &amp; Volume Knobs</h2><p class="small muted">Near-instantaneous built-in hardware sidetone (~2 ms latency) and USB/Morse front knob mixing into CTIA &amp; OHIS headsets.</p>`;
+  audioHeadText.innerHTML = `<h2>2. Headphone Audio &amp; Volume Knobs</h2><p class="small muted">Near-instantaneous built-in hardware sidetone (~2 ms latency) and USB/Morse front knob mixing into your headset.</p>`;
   const audioIncBtn = document.createElement("button");
   audioIncBtn.type = "button";
   audioIncBtn.className = "btn btn-ghost btn-sm partial-bulk-btn";
@@ -337,7 +337,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const sideSwitch = createSettingSwitch(
     "sidetone",
     "Hardware Sidetone (/sidetone)",
-    "Hear near-instantaneous local CW sidetone in CTIA & OHIS headphones (~2 ms latency).",
+    "Hear near-instantaneous local CW sidetone in your headphones (~2 ms latency).",
     {
       title: "Hardware Sidetone (/sidetone)",
       body: "In Iambic and Straight Key modes, HaliKey Pro generates near-instantaneous local sidetone (~2–3 ms latency) right in your headphones with zero internet delay — remember to turn off CW sidetone in your radio software so you don't hear double. Turn off if you prefer your software's sidetone. In Software Keyer mode, your computer software must generate live sidetone.",
