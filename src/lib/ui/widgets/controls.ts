@@ -64,12 +64,9 @@ export function createInfoPopover(title: string, body: string): HTMLElement {
   card.append(strong, p);
 
   details.append(summary, card);
-  details.addEventListener("toggle", () => {
-    if (!details.open) {
-      card.style.transform = "";
-      return;
-    }
-    card.style.transform = "";
+  const positionCard = () => {
+    card.style.left = "0px";
+    if (!details.open) return;
     const rect = card.getBoundingClientRect();
     const pad = 12;
     let dx = 0;
@@ -80,8 +77,12 @@ export function createInfoPopover(title: string, body: string): HTMLElement {
       dx += pad - (rect.left + dx);
     }
     if (dx !== 0) {
-      card.style.transform = `translateX(${Math.round(dx)}px)`;
+      card.style.left = `${Math.round(dx)}px`;
     }
+  };
+  details.addEventListener("toggle", positionCard);
+  window.addEventListener("resize", () => {
+    if (details.open) positionCard();
   });
   return details;
 }
@@ -192,41 +193,63 @@ export function createPartialKeyToggle(
   };
 }
 
+let switchSeq = 0;
+
 /**
- * Accessible toggle switch bound to a boolean setting key.
+ * Accessible toggle switch bound to a boolean setting key, with an optional
+ * User's Guide `?` popover placed beside the title (outside `<label>` so clicking
+ * `?` never toggles the switch).
  */
-export function createSettingSwitch(key: string, labelText: string, subtitle = "") {
+export function createSettingSwitch(
+  key: string,
+  labelText: string,
+  subtitle = "",
+  help?: { title: string; body: string },
+) {
   let latestCtx: ConfigViewContext | null = null;
+  const switchId = `hk-sw-${key}-${++switchSeq}`;
   const wrap = document.createElement("div");
   wrap.className = "ctrl-switch-row";
   wrap.dataset.settingKey = key;
 
-  const main = document.createElement("label");
-  main.className = "switch-label";
+  const main = document.createElement("div");
+  main.className = "switch-main";
 
   const input = document.createElement("input");
   input.type = "checkbox";
+  input.id = switchId;
   input.className = "switch-input";
   input.setAttribute("role", "switch");
   input.setAttribute("aria-label", labelText);
 
+  const trackLabel = document.createElement("label");
+  trackLabel.htmlFor = switchId;
+  trackLabel.className = "switch-track-wrap";
   const track = document.createElement("span");
   track.className = "switch-track";
   track.setAttribute("aria-hidden", "true");
+  trackLabel.append(track);
 
-  const copy = document.createElement("span");
+  const copy = document.createElement("div");
   copy.className = "switch-copy";
-  const titleEl = document.createElement("span");
+  const titleRow = document.createElement("div");
+  titleRow.className = "inline-label-with-info";
+  const titleEl = document.createElement("label");
+  titleEl.htmlFor = switchId;
   titleEl.className = "switch-title";
   titleEl.textContent = labelText;
-  copy.append(titleEl);
+  titleRow.append(titleEl);
+  if (help) {
+    titleRow.append(createInfoPopover(help.title, help.body));
+  }
+  copy.append(titleRow);
   if (subtitle) {
     const subEl = document.createElement("span");
     subEl.className = "small muted";
     subEl.textContent = subtitle;
     copy.append(subEl);
   }
-  main.append(input, track, copy);
+  main.append(input, trackLabel, copy);
 
   const right = document.createElement("div");
   right.className = "ctrl-switch-meta";
@@ -432,7 +455,7 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
     kTitle.innerHTML = "<strong>Front Speed Knob Range</strong> (<code>/wpmmin</code> – <code>/wpmmax</code>)";
     const kInfo = createInfoPopover(
       "Front Speed Knob Range",
-      "Sets the slowest WPM (knob turned all the way left) and fastest WPM (knob turned all the way right) for the physical Speed knob on the front panel. Turning the knob overrides the saved starting speed.",
+      "Sets the slowest WPM (knob turned all the way left) and fastest WPM (knob turned all the way right) for the front Speed knob. At startup HaliKey uses your saved speed until you move the knob; narrowing the range (like 15–25 WPM) gives finer control.",
     );
     kTitleWrap.append(kTitle, kInfo);
     const kHeadRight = document.createElement("div");
@@ -714,7 +737,15 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
 
   const head = document.createElement("div");
   head.className = "row spread";
-  const masterSwitch = createSettingSwitch("pttkey", `Assert PTT (Note 31) during ${scopeLabel}`, "Automatically assert MIDI Note 31 before keying and hold through hang time.");
+  const masterSwitch = createSettingSwitch(
+    "pttkey",
+    `Assert PTT (Note 31) during ${scopeLabel}`,
+    "Automatically assert MIDI Note 31 before keying and hold through hang time.",
+    {
+      title: "Automatic PTT (/pttkey)",
+      body: "Off by default because most radios and remote apps already handle CW break-in themselves. Turn this on if your radio or software requires an explicit PTT signal before it will transmit CW, or to sequence an external amplifier or T/R relay with PTT Lead Delay. A manual PTT foot/hand switch keeps working alongside this.",
+    },
+  );
   const partialStrip = document.createElement("div");
   partialStrip.className = "partial-strip partial-include-toggle";
   const pLead = createPartialKeyToggle("setting", "pttlead", "Lead");
@@ -758,14 +789,23 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
   const slidersGrid = document.createElement("div");
   slidersGrid.className = "ptt-sliders-grid";
 
-  const makeTimingField = (key: "pttlead" | "ptthang", titleTxt: string, max: number, step: number) => {
+  const makeTimingField = (
+    key: "pttlead" | "ptthang",
+    titleTxt: string,
+    max: number,
+    step: number,
+    help: { title: string; body: string },
+  ) => {
     const f = document.createElement("div");
     f.className = "ptt-field";
     const top = document.createElement("div");
     top.className = "row spread";
+    const lblWrap = document.createElement("div");
+    lblWrap.className = "inline-label-with-info";
     const lbl = document.createElement("label");
     lbl.className = "small";
     lbl.innerHTML = `<strong>${titleTxt}</strong> (<code>/${key}</code>)`;
+    lblWrap.append(lbl, createInfoPopover(help.title, help.body));
     const rightMeta = document.createElement("div");
     rightMeta.className = "row";
     const defPill = createDefaultPill(key);
@@ -773,7 +813,7 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
     diff.className = "diff-chip";
     diff.hidden = true;
     rightMeta.append(defPill.element, diff);
-    top.append(lbl, rightMeta);
+    top.append(lblWrap, rightMeta);
 
     const row = document.createElement("div");
     row.className = "slider-field-row";
@@ -807,11 +847,25 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
     return { el: f, slider, num, diff, defPill };
   };
 
-  const leadField = makeTimingField("pttlead", "PTT Lead Delay", 500, 5);
-  const hangField = makeTimingField("ptthang", "PTT Hang Time", 5000, 25);
+  const leadField = makeTimingField("pttlead", "PTT Lead Delay", 500, 5, {
+    title: "PTT Lead Delay (/pttlead)",
+    body: "Sends PTT (MIDI Note 31) first, then delays Key-Down (Note 30) by this many milliseconds so your radio, T/R relay, or amplifier has time to switch to transmit before RF starts. Your local sidetone is not delayed.",
+  });
+  const hangField = makeTimingField("ptthang", "PTT Hang Time", 5000, 25, {
+    title: "PTT Hang Time (/ptthang)",
+    body: "How long PTT (MIDI Note 31) stays asserted after your last key-up (0–5000 ms, default 250 ms) so your radio stays smoothly in transmit between characters and words instead of chattering.",
+  });
   slidersGrid.append(leadField.el, hangField.el);
 
-  const breakinSwitch = createSettingSwitch("breakin", "Semi Break-In during messages (/breakin)", "Allow PTT to drop during long message pauses instead of holding solid.");
+  const breakinSwitch = createSettingSwitch(
+    "breakin",
+    "Semi Break-In during messages (/breakin)",
+    "Allow PTT to drop during long message pauses instead of holding solid.",
+    {
+      title: "Break-In During Messages (/breakin)",
+      body: "While sending a stored CW message, PTT normally stays held down for the entire message. Turning Break-In on allows PTT to drop during any pause longer than the Hang Time so you can listen between words.",
+    },
+  );
 
   body.append(inactiveNote, svg, slidersGrid, breakinSwitch.element);
   root.append(body);
@@ -888,7 +942,10 @@ export function createLedWidget({
 
   const topRow = document.createElement("div");
   topRow.className = "row spread";
-  const ledSwitch = createSettingSwitch("led", "Status LEDs (/led)", "Turn front LEDs on or off.");
+  const ledSwitch = createSettingSwitch("led", "Status LEDs (/led)", "Turn front LEDs on or off.", {
+    title: "LED Color Reference (/led)",
+    body: "The Status LED mixes colors for active signals: Yellow = keying (or both paddles on MIDI), Red = left paddle, Green = right paddle, Blue = PTT, and a Purple pulse confirms settings were saved. On HaliKey Pro, the four Message LEDs show Blue (ready), Yellow (sending), Green (finished), or Red (empty slot).",
+  });
   const pBright = createPartialKeyToggle("setting", "ledbrightness", "Brightness");
   topRow.append(ledSwitch.element, pBright.element);
   root.append(topRow);
@@ -1028,13 +1085,24 @@ export function createJackCardWidget(opts: {
   const head = document.createElement("div");
   head.className = "row spread";
   const headText = document.createElement("div");
+  const titleRow = document.createElement("div");
+  titleRow.className = "inline-label-with-info";
   const h = document.createElement("h3");
   h.className = "compound-title";
   h.textContent = title;
+  titleRow.append(h);
+  if (hasSleeve) {
+    titleRow.append(
+      createInfoPopover(
+        "3.5mm TRRS Socket & TRS Plug Safety",
+        "Each 3.5mm TRRS socket has three inputs (Tip, Ring 1, and Sleeve) sharing Ring 2 as common ground, so an off-the-shelf CTIA headset splitter gives you paddles on the headphone jack and PTT or a straight key on the mic jack. Note: inserting a standard 3-pole TRS plug shorts Sleeve to ground. HaliKey detects and disables shorted Ring/Sleeve contacts at boot time only — power-cycle HaliKey if you swap to a TRS plug while Sleeve is mapped.",
+      ),
+    );
+  }
   const sub = document.createElement("p");
   sub.className = "small muted";
   sub.textContent = subtitle;
-  headText.append(h, sub);
+  headText.append(titleRow, sub);
   head.append(headText);
   root.append(head);
 
@@ -1149,13 +1217,29 @@ export function createJackCardWidget(opts: {
 
   // Optional inline /ptttip (HaliKey MIDI only)
   const pttTipSwitch = hasPttTip
-    ? createSettingSwitch("ptttip", "Also assert PTT (Note 31) on Tip (/ptttip)", "Enables a parallel PTT switch wired across Tip & Sleeve.")
+    ? createSettingSwitch(
+        "ptttip",
+        "Also assert PTT (Note 31) on Tip (/ptttip)",
+        "Enables a parallel PTT switch wired across Tip & Sleeve.",
+        {
+          title: "PTT on Tip (/ptttip — HaliKey MIDI)",
+          body: "Original HaliKey MIDI has two inputs (Tip and Ring), so Tip sends both Left Paddle (Note 20) and PTT (Note 31) by default. Your radio software uses whichever fits the mode — paddle in CW mode, PTT in Phone mode — allowing a foot switch wired in parallel on Tip without swapping cables. Turn off if you don't want Tip to assert PTT.",
+        },
+      )
     : null;
   if (pttTipSwitch) root.append(pttTipSwitch.element);
 
   // Optional inline /swap (Paddles socket)
   const swapSwitch = showSwap
-    ? createSettingSwitch("swap", "Swap Left & Right Paddles (/swap)", "Flips Dit and Dah without rewiring your paddle cable.")
+    ? createSettingSwitch(
+        "swap",
+        "Swap Left & Right Paddles (/swap)",
+        "Flips Dit and Dah without rewiring your paddle cable.",
+        {
+          title: "Swap Paddles (/swap)",
+          body: "Swaps Left Paddle (Dit) and Right Paddle (Dah) wherever they are mapped — handy if your paddle cable is wired backward or you key left-handed.",
+        },
+      )
     : null;
   if (swapSwitch) root.append(swapSwitch.element);
 
@@ -1700,7 +1784,21 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
   const debHead = document.createElement("div");
   debHead.className = "row spread";
   const debTitle = document.createElement("div");
-  debTitle.innerHTML = "<strong>Contact Debounce</strong> (<code>/debounce</code>)<div class=\"small muted\">Auto scales to 1/8 dit (2–20 ms) based on WPM.</div>";
+  const debTitleRow = document.createElement("div");
+  debTitleRow.className = "inline-label-with-info";
+  const debTitleTxt = document.createElement("span");
+  debTitleTxt.innerHTML = "<strong>Contact Debounce</strong> (<code>/debounce</code>)";
+  debTitleRow.append(
+    debTitleTxt,
+    createInfoPopover(
+      "Contact Debounce (/debounce)",
+      "Filters mechanical contact bounce on paddles, straight keys, and foot switches. Auto scales smoothly to 1/8 of a dit (2–20 ms) based on your WPM. Only switch to Fixed ms if you have a bouncy mechanical switch or want 0 ms for a clean external electronic keyer.",
+    ),
+  );
+  const debSub = document.createElement("div");
+  debSub.className = "small muted";
+  debSub.textContent = "Auto scales to 1/8 dit (2–20 ms) based on WPM.";
+  debTitle.append(debTitleRow, debSub);
   const debPartial = createPartialKeyToggle("setting", "debounce");
   const debDefPill = createDefaultPill("debounce");
   const debDiff = document.createElement("span");
@@ -1755,7 +1853,21 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
   const menuHead = document.createElement("div");
   menuHead.className = "row spread";
   const menuTitle = document.createElement("div");
-  menuTitle.innerHTML = "<strong>OLED Menu Auto-Close</strong> (<code>/menutimeout</code>)<div class=\"small muted\">Inactivity timeout in seconds (0 = never; OLED menu clamps 0–600s).</div>";
+  const menuTitleRow = document.createElement("div");
+  menuTitleRow.className = "inline-label-with-info";
+  const menuTitleTxt = document.createElement("span");
+  menuTitleTxt.innerHTML = "<strong>OLED Menu Auto-Close</strong> (<code>/menutimeout</code>)";
+  menuTitleRow.append(
+    menuTitleTxt,
+    createInfoPopover(
+      "OLED Configuration Menu (/menutimeout)",
+      "Hold Msg 1 + Msg 4 together for 1 second to open or close the on-device OLED menu (Msg 1 = Back, 2 = Down, 3 = Up, 4 = Enter). Keying and audio keep working normally while the menu is open. Set to 0 to never auto-close.",
+    ),
+  );
+  const menuSub = document.createElement("div");
+  menuSub.className = "small muted";
+  menuSub.textContent = "Inactivity timeout in seconds (0 = never; OLED menu clamps 0–600s).";
+  menuTitle.append(menuTitleRow, menuSub);
   const menuPartial = createPartialKeyToggle("setting", "menutimeout");
   const menuDefPill = createDefaultPill("menutimeout");
   const menuDiff = document.createElement("span");
@@ -1792,8 +1904,24 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
   menuCtrl.append(menuNum, Object.assign(document.createElement("span"), { className: "small muted mono", textContent: "s" }));
   menuBox.append(menuHead, menuCtrl);
 
-  const timingSwitch = createSettingSwitch("timing", "MoMIDI Timing Metadata (/timing)", "Include millisecond timing metadata in outgoing MoMIDI messages.");
-  const debugSwitch = createSettingSwitch("debug", "Verbose Serial Debug Log (/debug)", "Print diagnostic edge/message events to the USB serial console.");
+  const timingSwitch = createSettingSwitch(
+    "timing",
+    "MoMIDI Timing Metadata (/timing)",
+    "Include millisecond timing metadata in outgoing MoMIDI messages.",
+    {
+      title: "MoMIDI Timing Metadata (/timing)",
+      body: "Includes millisecond timing metadata alongside outgoing MoMIDI key events so supporting remote radio apps (like NetKeyer) can preserve crisp Morse spacing across internet jitter. Leave On unless troubleshooting software that expects bare MIDI note events.",
+    },
+  );
+  const debugSwitch = createSettingSwitch(
+    "debug",
+    "Verbose Serial Debug Log (/debug)",
+    "Print diagnostic edge/message events to the USB serial console.",
+    {
+      title: "Verbose Serial Debug Log (/debug)",
+      body: "Prints live input-edge and message diagnostics to the USB serial console — helpful when troubleshooting wiring or capturing a support transcript. Keep Off during normal operating.",
+    },
+  );
 
   body.append(debBox, menuBox, timingSwitch.element, debugSwitch.element);
   details.append(body);

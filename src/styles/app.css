@@ -1837,13 +1837,18 @@ body.has-sticky-save-bar .app-shell {
   align-items: center;
   gap: 8px;
 }
-.switch-label {
+.switch-main {
   display: flex;
   align-items: center;
   gap: 10px;
-  cursor: pointer;
   flex: 1 1 200px;
   min-width: 0;
+}
+.switch-track-wrap {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  flex: 0 0 38px;
 }
 .switch-input {
   position: absolute;
@@ -1873,24 +1878,25 @@ body.has-sticky-save-bar .app-shell {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   transition: transform 0.16s;
 }
-.switch-input:checked + .switch-track {
+.switch-input:checked + .switch-track-wrap .switch-track {
   background: var(--accent);
 }
-.switch-input:checked + .switch-track::after {
+.switch-input:checked + .switch-track-wrap .switch-track::after {
   transform: translateX(16px);
 }
-.switch-input:focus-visible + .switch-track {
+.switch-input:focus-visible + .switch-track-wrap .switch-track {
   outline: 2px solid var(--secondary);
   outline-offset: 2px;
 }
 .switch-copy {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 .switch-title {
   font-weight: 700;
   font-size: 0.88rem;
+  cursor: pointer;
 }
 
 /* Sliders & numeric pills */

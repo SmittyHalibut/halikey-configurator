@@ -164,26 +164,36 @@ export class HaliKeyAudioEngine {
 
   /**
    * Short one-shot beep for previewing /tone & /ramp inside the configurator.
+   * Uses a 25 ms scheduling lookahead and free-running oscillator so the WebAudio
+   * render quantum never clips the attack ramp.
    */
   beep(freq = 600, rampMs = 5, durationMs = 220) {
     const ctx = this._ensureContext();
     if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    const now = ctx.currentTime;
-    const ramp = Math.max(0.001, Math.min(0.02, rampMs / 1000));
-    const dur = durationMs / 1000;
-    const effRamp = Math.min(ramp, dur / 2);
-    osc.type = "sine";
-    osc.frequency.value = Math.max(10, Math.min(4000, freq));
-    env.gain.setValueAtTime(0, now);
-    env.gain.linearRampToValueAtTime(0.28, now + effRamp);
-    env.gain.setValueAtTime(0.28, now + Math.max(effRamp, dur - effRamp));
-    env.gain.linearRampToValueAtTime(0, now + dur);
-    osc.connect(env);
-    env.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+    const schedule = () => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const startAt = ctx.currentTime + 0.025;
+      const ramp = Math.max(0.001, Math.min(0.02, rampMs / 1000));
+      const dur = durationMs / 1000;
+      const effRamp = Math.min(ramp, dur / 2);
+      osc.type = "sine";
+      osc.frequency.value = Math.max(10, Math.min(4000, freq));
+      env.gain.setValueAtTime(0, ctx.currentTime);
+      env.gain.setValueAtTime(0, startAt);
+      env.gain.linearRampToValueAtTime(0.28, startAt + effRamp);
+      env.gain.setValueAtTime(0.28, startAt + Math.max(effRamp, dur - effRamp));
+      env.gain.linearRampToValueAtTime(0, startAt + dur);
+      osc.connect(env);
+      env.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(startAt + dur + 0.02);
+    };
+    if (ctx.state === "suspended") {
+      ctx.resume().then(schedule).catch(() => {});
+    } else {
+      schedule();
+    }
   }
 
   /**
@@ -199,42 +209,60 @@ export class HaliKeyAudioEngine {
       return;
     }
 
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = Math.max(10, Math.min(4000, settings?.tone ?? 600));
-    const ramp = Math.max(0.001, Math.min(0.02, (settings?.ramp ?? 5) / 1000));
-    let t = ctx.currentTime + 0.02;
-    env.gain.setValueAtTime(0, t);
-
-    for (const seg of timeline) {
-      const dur = seg.durationMs / 1000;
-      if (seg.on) {
-        const effRamp = Math.min(ramp, dur / 2);
-        env.gain.setValueAtTime(0, t);
-        env.gain.linearRampToValueAtTime(0.28, t + effRamp);
-        env.gain.setValueAtTime(0.28, t + Math.max(effRamp, dur - effRamp));
-        env.gain.linearRampToValueAtTime(0, t + dur);
-      }
-      t += dur;
-    }
-
-    osc.connect(env);
-    env.connect(ctx.destination);
-    osc.start();
-    osc.stop(t + 0.05);
-
-    const timer = setTimeout(() => {
-      this._previewAbort = null;
-      if (onDone) onDone();
-    }, Math.ceil((t - ctx.currentTime) * 1000) + 60);
-
+    let cancelled = false;
     this._previewAbort = () => {
-      clearTimeout(timer);
-      try { osc.stop(); osc.disconnect(); env.disconnect(); } catch {}
+      cancelled = true;
       this._previewAbort = null;
       if (onDone) onDone();
     };
+
+    const schedule = () => {
+      if (cancelled) return;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = Math.max(10, Math.min(4000, settings?.tone ?? 600));
+      const ramp = Math.max(0.001, Math.min(0.02, (settings?.ramp ?? 5) / 1000));
+      let t = ctx.currentTime + 0.025;
+      env.gain.setValueAtTime(0, ctx.currentTime);
+      env.gain.setValueAtTime(0, t);
+
+      for (const seg of timeline) {
+        const dur = seg.durationMs / 1000;
+        if (seg.on) {
+          const effRamp = Math.min(ramp, dur / 2);
+          env.gain.setValueAtTime(0, t);
+          env.gain.linearRampToValueAtTime(0.28, t + effRamp);
+          env.gain.setValueAtTime(0.28, t + Math.max(effRamp, dur - effRamp));
+          env.gain.linearRampToValueAtTime(0, t + dur);
+        }
+        t += dur;
+      }
+
+      osc.connect(env);
+      env.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(t + 0.05);
+
+      const timer = setTimeout(() => {
+        this._previewAbort = null;
+        if (onDone) onDone();
+      }, Math.ceil((t - ctx.currentTime) * 1000) + 60);
+
+      this._previewAbort = () => {
+        cancelled = true;
+        clearTimeout(timer);
+        try { osc.stop(); osc.disconnect(); env.disconnect(); } catch {}
+        this._previewAbort = null;
+        if (onDone) onDone();
+      };
+    };
+
+    if (ctx.state === "suspended") {
+      ctx.resume().then(schedule).catch(() => {});
+    } else {
+      schedule();
+    }
   }
 
   stopPreview() {

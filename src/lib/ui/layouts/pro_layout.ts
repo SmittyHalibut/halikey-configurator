@@ -144,7 +144,16 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const modeHead = document.createElement("div");
   modeHead.className = "row spread";
   const modeLbl = document.createElement("div");
-  modeLbl.innerHTML = `<strong>Operating Mode</strong> (<code>/mode</code>)`;
+  modeLbl.className = "inline-label-with-info";
+  const modeLblTxt = document.createElement("span");
+  modeLblTxt.innerHTML = `<strong>Operating Mode</strong> (<code>/mode</code>)`;
+  modeLbl.append(
+    modeLblTxt,
+    createInfoPopover(
+      "Choosing a Keyer Mode (/mode)",
+      "Iambic B (default) and Iambic A run the keyer inside HaliKey Pro with ~2 ms local sidetone and send Straight Key (MIDI Note 30) — the best choice whenever your radio software accepts a straight key. Use Software Keyer (Notes 20 & 21, ~20–30 ms computer sidetone) only if your software requires raw paddles, or Straight Key when using a straight key or bug.",
+    ),
+  );
   const modeMetaRight = document.createElement("div");
   modeMetaRight.className = "row";
   const modeDefPill = createDefaultPill("mode");
@@ -186,8 +195,24 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   // Mode-conditional switches (amemory + swmsg)
   const modeDepRow = document.createElement("div");
   modeDepRow.className = "mode-dep-grid";
-  const amemorySwitch = createSettingSwitch("amemory", "Iambic A Element Memory (/amemory)", "Remembers the opposite paddle tapped during an element (Iambic A only).");
-  const swmsgSwitch = createSettingSwitch("swmsg", "Allow Stored Messages in Software Keyer (/swmsg)", "Transmit Msg 1–4 over MIDI Note 30 while paddles stay in Software Keyer mode.");
+  const amemorySwitch = createSettingSwitch(
+    "amemory",
+    "Iambic A Element Memory (/amemory)",
+    "Remembers the opposite paddle tapped during an element (Iambic A only).",
+    {
+      title: "Iambic A Element Memory (/amemory)",
+      body: "Only applies in Iambic A mode. When On (default), tapping the opposite paddle while an element is sending queues that element; turn Off for strict classic Curtis-A behavior with no element memory.",
+    },
+  );
+  const swmsgSwitch = createSettingSwitch(
+    "swmsg",
+    "Allow Stored Messages in Software Keyer (/swmsg)",
+    "Transmit Msg 1–4 over MIDI Note 30 while paddles stay in Software Keyer mode.",
+    {
+      title: "Messages in Software Keyer Mode (/swmsg)",
+      body: "Lets stored CW messages (/msg 1–4) still transmit as Straight Key events (MIDI Note 30) while your paddles keep sending raw paddle notes (20 & 21). Your computer software makes the sidetone during /sendmsg, while /playmsg still plays local sidetone in your headphones.",
+    },
+  );
   modeDepRow.append(amemorySwitch.element, swmsgSwitch.element);
 
   modeBox.append(modeHead, modeGrid, modeDepRow);
@@ -223,7 +248,16 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const mixerHead = document.createElement("div");
   mixerHead.className = "row spread";
   const mixerTitle = document.createElement("div");
-  mixerTitle.innerHTML = `<strong>Front Volume Knob Mixing</strong> (<code>/volmode</code>)`;
+  mixerTitle.className = "inline-label-with-info";
+  const mixerTitleTxt = document.createElement("span");
+  mixerTitleTxt.innerHTML = `<strong>Front Volume Knob Mixing</strong> (<code>/volmode</code>)`;
+  mixerTitle.append(
+    mixerTitleTxt,
+    createInfoPopover(
+      "Front Volume Knob Mixing (/volmode)",
+      "Your headphones receive a mix of computer RX audio and HaliKey Pro sidetone. Independent Knobs (usb, default) lets the USB knob control RX audio and the Morse knob control sidetone separately. Master + Relative (all) lets you dial in the relative sidetone mix once with the Morse knob, then use the USB knob as one master volume for everything.",
+    ),
+  );
   const mixerRight = document.createElement("div");
   mixerRight.className = "row";
   const mixerDefPill = createDefaultPill("volmode");
@@ -296,14 +330,23 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
 
   const sideTop = document.createElement("div");
   sideTop.className = "row spread";
-  const sideSwitch = createSettingSwitch("sidetone", "Hardware Sidetone (/sidetone)", "Hear ~2 ms CW tone in CTIA & OHIS headphones.");
+  const sideSwitch = createSettingSwitch(
+    "sidetone",
+    "Hardware Sidetone (/sidetone)",
+    "Hear ~2 ms CW tone in CTIA & OHIS headphones.",
+    {
+      title: "Hardware Sidetone (/sidetone)",
+      body: "In Iambic and Straight Key modes, HaliKey Pro generates ~2–3 ms sidetone right in your headphones with zero internet delay — remember to turn off CW sidetone in your radio software so you don't hear double. Turn off if you prefer your software's sidetone. In Software Keyer mode, your computer software must generate live sidetone.",
+    },
+  );
   const beepBtn = document.createElement("button");
   beepBtn.type = "button";
   beepBtn.className = "btn btn-secondary btn-sm";
-  beepBtn.textContent = "🔊 Test beep";
+  beepBtn.textContent = "🔊 Test sidetone";
+  beepBtn.title = "Plays 'V' (···−) at your current WPM, pitch, and ramp so you can hear both pitch and keying softness";
   beepBtn.addEventListener("click", () => {
     if (!latestCtx) return;
-    latestCtx.audioEngine.beep(latestCtx.effective.settings.tone ?? 600, latestCtx.effective.settings.ramp ?? 5, 240);
+    latestCtx.audioEngine.previewMessage("v", latestCtx.effective.settings);
   });
   sideTop.append(sideSwitch.element, beepBtn);
 
@@ -321,7 +364,16 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const toneHead = document.createElement("div");
   toneHead.className = "row spread";
   const toneLbl = document.createElement("div");
-  toneLbl.innerHTML = `<strong>Sidetone Pitch</strong> (<code>/tone</code>)`;
+  toneLbl.className = "inline-label-with-info";
+  const toneLblTxt = document.createElement("span");
+  toneLblTxt.innerHTML = `<strong>Sidetone Pitch</strong> (<code>/tone</code>)`;
+  toneLbl.append(
+    toneLblTxt,
+    createInfoPopover(
+      "Sidetone Pitch (/tone)",
+      "Frequency of HaliKey Pro's built-in CW sidetone in Hertz (default 600 Hz). Most CW operators prefer 450–700 Hz. The OLED menu adjusts 300–1500 Hz; USB Serial accepts 10–4000 Hz.",
+    ),
+  );
   const toneMetaRight = document.createElement("div");
   toneMetaRight.className = "row";
   const toneDefPill = createDefaultPill("tone");
@@ -377,8 +429,8 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   rampLbl.append(
     rampTitleSpan,
     createInfoPopover(
-      "Keying Envelope Ramp",
-      "Rise and fall fade time (1–20 ms) applied to the headphone sidetone edges. Shorter values sound crisper; 5–8 ms softens key clicks without sounding mushy at high WPM.",
+      "Keying Envelope Ramp (/ramp)",
+      "Rise and fall fade time (1–20 ms, default 5 ms) applied to HaliKey Pro's headphone sidetone edges. Shorter values (1–2 ms) sound snappier with more key click; 5–8 ms is clean and crisp; 15–20 ms noticeably softens fast dits. Click Test sidetone above to compare.",
     ),
   );
   const rampMetaRight = document.createElement("div");
@@ -498,7 +550,21 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const ohisRow = document.createElement("div");
   ohisRow.className = "row spread";
   const ohisLeft = document.createElement("div");
-  ohisLeft.innerHTML = `<strong>Back OHIS Headset Port (RJ45 Pin 2)</strong> <code class="small muted">ohis-ptt</code><div class="small muted">Open Headset Interconnect Standard PTT line — typically kept on PTT or mapped to a contest CQ message.</div>`;
+  const ohisTitleRow = document.createElement("div");
+  ohisTitleRow.className = "inline-label-with-info";
+  const ohisTitleTxt = document.createElement("span");
+  ohisTitleTxt.innerHTML = `<strong>Back OHIS Headset Port (RJ45 Pin 2)</strong> <code class="small muted">ohis-ptt</code>`;
+  ohisTitleRow.append(
+    ohisTitleTxt,
+    createInfoPopover(
+      "OHIS Headset Port (ohis.org)",
+      "Standard OHIS RJ45 port for OHIS headsets or adapters (such as HHI User Pro or OHIS User Adapter Kit), carrying stereo headphones, electret mic bias, and Pin 2 PTT. Important: the CTIA 3.5mm and OHIS headset ports are wired in parallel — only plug into one or the other, never both.",
+    ),
+  );
+  const ohisSub = document.createElement("div");
+  ohisSub.className = "small muted";
+  ohisSub.textContent = "Open Headset Interconnect Standard PTT line — typically kept on PTT or mapped to a contest CQ message.";
+  ohisLeft.append(ohisTitleRow, ohisSub);
   const ohisRight = document.createElement("div");
   ohisRight.className = "row";
   const ohisSelect = document.createElement("select");
@@ -592,7 +658,15 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   });
   msgHead.append(msgHeadText, incMsgsBtn);
 
-  const interruptSwitch = createSettingSwitch("interrupt", "Paddles/key stop active message (/interrupt)", "Touching a paddle or straight key immediately aborts message playback.");
+  const interruptSwitch = createSettingSwitch(
+    "interrupt",
+    "Paddles/key stop active message (/interrupt)",
+    "Touching a paddle or straight key immediately aborts message playback.",
+    {
+      title: "Paddles Stop Message (/interrupt)",
+      body: "When On (default), tapping your paddle or straight key immediately stops a stored CW message in flight — handy when someone answers your CQ early. Turn Off if you'd rather your paddles do nothing until the message finishes.",
+    },
+  );
   const messagesWidget = createMessagesWidget({ pairWithButtons: true, compact: false });
   secMsgs.append(msgHead, interruptSwitch.element, messagesWidget.element);
   root.append(secMsgs);

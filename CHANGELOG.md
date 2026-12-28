@@ -6,7 +6,7 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Added
 
-- **Inline `?` help popovers** explaining **Farnsworth spacing** (and why it primarily shapes stored CW message playback while hand-keyed paddles are spaced manually), **Front Speed Knob Range**, **Morse Weights**, and **Keying Envelope Ramp**, plus plain-English Speed Knob endpoint labels (`Slowest (knob left)` / `Fastest (knob right)`).
+- **Inline `?` User's Guide help popovers across Pro & MIDI/MIDI+ controls** covering Operating Mode, Iambic A Memory, Messages in Software Keyer, Farnsworth Spacing, Front Speed Knob Range (`Slowest (knob left)` / `Fastest (knob right)`), Morse Weights, Volume Knob Mixing, Hardware Sidetone, Sidetone Pitch, Keying Envelope Ramp, 3.5 mm TRRS Socket & TRS Plug Safety, OHIS Headset Port, Swap Paddles, PTT on Tip (MIDI), Paddles Stop Message, Automatic PTT (`/pttkey` — why it's off by default and when to enable it), PTT Lead/Hang/Break-In, Status LED colors, Contact Debounce, OLED Menu Auto-Close, MoMIDI Timing Metadata, and Serial Debug Log.
 - **Always-visible factory default indicators & 1-click reset pills** across settings (including Operating Mode, Speed, Knob Range, Sidetone Pitch, Keying Ramp, Volume Mixing, PTT timings, LED brightness, Debounce, OLED Menu Timeout, and explicit `default 3.0 / 3.0 / 7.0` hints on Morse Weights), so factory defaults remain visible even after saving or offline.
 - **Quick Callsign & CW Memory Fill bar** above Messages 1–4 (persists your callsign locally and pre-populates **POTA**, **General CQ**, or **Contest** templates with overwrite confirmation).
 
@@ -17,6 +17,7 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ### Fixed
 
+- Fixed WebAudio attack-ramp clipping in `HaliKeyAudioEngine.beep()` and `previewMessage()` (added 25 ms lookahead, `AudioContext.resume()` gating, and continuous oscillator phase), and upgraded **Test sidetone** to play `"V"` (`···−`) at your current WPM, pitch, and ramp so `1 ms` vs. `5 ms` vs. `20 ms` envelope changes are immediately audible.
 - Verified live **HaliKey Pro v3.0 (`2026-12-21.0`)** hardware over USB Serial (`VID 0x2E8A`, `PID 0x10CD`), adding golden bench fixture [tests/fixtures/pro-2026-12-21.0.json](tests/fixtures/pro-2026-12-21.0.json) and regression tests.
 - Fixed `parseShowText()` to parse real `2026-12-21.0` boot-short lines (`Inputs shorted at boot, so disabled: Paddle Sleeve` → `["paddle-sleeve"]`).
 - Made CW message diff comparison case-insensitive in `computeDiff()` and `config_context.ts` so writing uppercase CW messages (which HaliKey firmware stores lowercase) produces zero remaining diff on read-back.

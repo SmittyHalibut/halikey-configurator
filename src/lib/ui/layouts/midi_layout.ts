@@ -207,6 +207,10 @@ export function mountMidiLayout(container: HTMLElement, deviceModel: "midi" | "m
     "interrupt",
     "Paddles/key stop active message (/interrupt)",
     "Touching a paddle or straight key immediately aborts stored message playback.",
+    {
+      title: "Paddles Stop Message (/interrupt)",
+      body: "When On (default), tapping your paddle or straight key immediately stops a stored CW message in flight. Turn Off if you'd rather your paddles do nothing while a message is sending.",
+    },
   );
   const speedWidget = createSpeedWidget({ hasSpeedKnob: false, compact: true });
   const pttTimingWidget = createPttTimingWidget({ scopeLabel: "stored CW messages", compact: true });
