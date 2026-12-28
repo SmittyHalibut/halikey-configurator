@@ -208,7 +208,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   );
   const swmsgSwitch = createSettingSwitch(
     "swmsg",
-    "Allow Stored Messages in Software Keyer (/swmsg)",
+    "Messages in Software Keyer (/swmsg)",
     "Transmit Msg 1–4 over MIDI Note 30 while paddles stay in Software Keyer mode.",
     {
       title: "Messages in Software Keyer Mode (/swmsg)",
@@ -327,13 +327,26 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   }
   mixerBox.append(mixerHead, mixerCards);
 
-  // 2B. Sidetone Generator (sidetone + tone + ramp + live Test Beep)
+  // 2B. Sidetone Generator (sidetone + tone + ramp + live Test Sidetone)
   const sideBox = document.createElement("div");
   sideBox.className = "compound-box";
   sideBox.id = "widget-sidetone";
 
-  const sideTop = document.createElement("div");
-  sideTop.className = "row spread";
+  const sideHead = document.createElement("div");
+  sideHead.className = "row spread";
+  const sideHeadTitle = document.createElement("strong");
+  sideHeadTitle.textContent = "Sidetone & Keying Envelope";
+  const beepBtn = document.createElement("button");
+  beepBtn.type = "button";
+  beepBtn.className = "btn btn-secondary btn-sm";
+  beepBtn.textContent = "🔊 Test sidetone";
+  beepBtn.title = "Plays 'V' (···−) at your current WPM, pitch, and ramp so you can hear both pitch and keying softness";
+  beepBtn.addEventListener("click", () => {
+    if (!latestCtx) return;
+    latestCtx.audioEngine.previewMessage("v", latestCtx.effective.settings);
+  });
+  sideHead.append(sideHeadTitle, beepBtn);
+
   const sideSwitch = createSettingSwitch(
     "sidetone",
     "Hardware Sidetone (/sidetone)",
@@ -344,16 +357,6 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
       guide: { device: "pro", section: "§5.3" },
     },
   );
-  const beepBtn = document.createElement("button");
-  beepBtn.type = "button";
-  beepBtn.className = "btn btn-secondary btn-sm";
-  beepBtn.textContent = "🔊 Test sidetone";
-  beepBtn.title = "Plays 'V' (···−) at your current WPM, pitch, and ramp so you can hear both pitch and keying softness";
-  beepBtn.addEventListener("click", () => {
-    if (!latestCtx) return;
-    latestCtx.audioEngine.previewMessage("v", latestCtx.effective.settings);
-  });
-  sideTop.append(sideSwitch.element, beepBtn);
 
   const sideSwNote = document.createElement("div");
   sideSwNote.className = "small jack-inline-warn";
@@ -483,7 +486,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   rampNum.addEventListener("change", () => commitRamp(Number(rampNum.value)));
 
   sideControls.append(toneWrap, rampWrap);
-  sideBox.append(sideTop, sideSwNote, sideControls);
+  sideBox.append(sideHead, sideSwitch.element, sideSwNote, sideControls);
 
   audioGrid.append(mixerBox, sideBox);
   secAudio.append(audioHead, audioGrid);

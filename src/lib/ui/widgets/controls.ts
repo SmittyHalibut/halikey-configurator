@@ -261,24 +261,20 @@ export function createSettingSwitch(
 
   const copy = document.createElement("div");
   copy.className = "switch-copy";
-  const titleRow = document.createElement("div");
-  titleRow.className = "inline-label-with-info";
+
+  const topLine = document.createElement("div");
+  topLine.className = "switch-top-line";
+
+  const titleWrap = document.createElement("span");
+  titleWrap.className = "switch-title-inline";
   const titleEl = document.createElement("label");
   titleEl.htmlFor = switchId;
   titleEl.className = "switch-title";
   titleEl.textContent = labelText;
-  titleRow.append(titleEl);
+  titleWrap.append(titleEl);
   if (help) {
-    titleRow.append(createInfoPopover(help.title, help.body, help.guide));
+    titleWrap.append(createInfoPopover(help.title, help.body, help.guide));
   }
-  copy.append(titleRow);
-  if (subtitle) {
-    const subEl = document.createElement("span");
-    subEl.className = "small muted";
-    subEl.textContent = subtitle;
-    copy.append(subEl);
-  }
-  main.append(input, trackLabel, copy);
 
   const right = document.createElement("div");
   right.className = "ctrl-switch-meta";
@@ -289,7 +285,16 @@ export function createSettingSwitch(
   const partial = createPartialKeyToggle("setting", key);
   right.append(defPill.element, diffChip, partial.element);
 
-  wrap.append(main, right);
+  topLine.append(titleWrap, right);
+  copy.append(topLine);
+  if (subtitle) {
+    const subEl = document.createElement("span");
+    subEl.className = "small muted switch-sub";
+    subEl.textContent = subtitle;
+    copy.append(subEl);
+  }
+  main.append(input, trackLabel, copy);
+  wrap.append(main);
 
   input.addEventListener("change", () => {
     latestCtx?.setSetting(key, input.checked);

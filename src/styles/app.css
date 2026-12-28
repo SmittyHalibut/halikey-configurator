@@ -1824,12 +1824,8 @@ body.has-sticky-save-bar .app-shell {
 
 /* Accessible toggle switch */
 .ctrl-switch-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 8px 10px;
+  display: block;
+  padding: 9px 11px;
   border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1844,15 +1840,16 @@ body.has-sticky-save-bar .app-shell {
   border-style: dashed;
 }
 .ctrl-switch-meta {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .switch-main {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  flex: 1 1 200px;
   min-width: 0;
 }
 .switch-track-wrap {
@@ -1860,6 +1857,7 @@ body.has-sticky-save-bar .app-shell {
   align-items: center;
   cursor: pointer;
   flex: 0 0 38px;
+  margin-top: 1px;
 }
 .switch-input {
   position: absolute;
@@ -1901,13 +1899,33 @@ body.has-sticky-save-bar .app-shell {
 }
 .switch-copy {
   display: grid;
-  gap: 2px;
+  gap: 3px;
+  flex: 1 1 auto;
   min-width: 0;
+}
+.switch-top-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.switch-title-inline {
+  min-width: 0;
+  line-height: 1.35;
+}
+.switch-title-inline .info-pop {
+  margin-left: 6px;
+  vertical-align: -2px;
 }
 .switch-title {
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
+}
+.switch-sub {
+  line-height: 1.38;
 }
 
 /* Sliders & numeric pills */
