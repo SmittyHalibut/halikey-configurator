@@ -11,6 +11,7 @@ import {
   MESSAGE_MAX_LENGTH,
   MESSAGE_SLOTS,
   WEIGHT_BOUNDS,
+  formatActionLabel,
 } from "../../model.ts";
 import { encodeMorseDisplay, estimateMessageDurationMs } from "../../sim/morse.ts";
 import { renderTrrsDiagrams } from "../../trrs_diagram.ts";
@@ -18,6 +19,110 @@ import type { ConfigViewContext } from "../config_context.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const PROSIGN_CHIPS = ["<bk>", "<ar>", "<sk>", "<kn>", "<bt>", "<hh>", "<sos>"];
+const CALLSIGN_STORAGE_KEY = "halikey-operator-callsign";
+
+let popoverListenerAttached = false;
+function ensurePopoverDismissListener() {
+  if (popoverListenerAttached || typeof document === "undefined") return;
+  popoverListenerAttached = true;
+  document.addEventListener("click", (e) => {
+    const target = e.target as Node | null;
+    for (const open of document.querySelectorAll<HTMLDetailsElement>("details.info-pop[open]")) {
+      if (!target || !open.contains(target)) open.open = false;
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    for (const open of document.querySelectorAll<HTMLDetailsElement>("details.info-pop[open]")) {
+      open.open = false;
+    }
+  });
+}
+
+/**
+ * Accessible inline `?` info popover (click or keyboard Enter/Space to toggle;
+ * closes on Escape or outside click).
+ */
+export function createInfoPopover(title: string, body: string): HTMLElement {
+  ensurePopoverDismissListener();
+  const details = document.createElement("details");
+  details.className = "info-pop";
+
+  const summary = document.createElement("summary");
+  summary.className = "info-pop-trigger";
+  summary.textContent = "?";
+  summary.setAttribute("aria-label", `Explain ${title}`);
+  summary.title = `About ${title}`;
+
+  const card = document.createElement("div");
+  card.className = "info-pop-card";
+  card.setAttribute("role", "note");
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const p = document.createElement("p");
+  p.textContent = body;
+  card.append(strong, p);
+
+  details.append(summary, card);
+  details.addEventListener("toggle", () => {
+    if (!details.open) {
+      card.style.transform = "";
+      return;
+    }
+    card.style.transform = "";
+    const rect = card.getBoundingClientRect();
+    const pad = 12;
+    let dx = 0;
+    if (rect.right > window.innerWidth - pad) {
+      dx = window.innerWidth - pad - rect.right;
+    }
+    if (rect.left + dx < pad) {
+      dx += pad - (rect.left + dx);
+    }
+    if (dx !== 0) {
+      card.style.transform = `translateX(${Math.round(dx)}px)`;
+    }
+  });
+  return details;
+}
+
+/**
+ * Shows the factory default for a setting at all times — muted when at default,
+ * and clickable (`↺ Default: ...`) to restore factory default in 1 click when changed.
+ */
+export function createDefaultPill(
+  key: string,
+  opts: {
+    labelFn?: (ctx: ConfigViewContext) => string;
+    isDefaultFn?: (ctx: ConfigViewContext) => boolean;
+    onReset?: (ctx: ConfigViewContext) => void;
+  } = {},
+) {
+  let latestCtx: ConfigViewContext | null = null;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "default-pill";
+  btn.addEventListener("click", () => {
+    if (!latestCtx) return;
+    if (opts.onReset) opts.onReset(latestCtx);
+    else latestCtx.resetSettingToDefault(key);
+  });
+
+  return {
+    element: btn,
+    update(ctx: ConfigViewContext) {
+      latestCtx = ctx;
+      const atDefault = opts.isDefaultFn ? opts.isDefaultFn(ctx) : ctx.isSettingAtDefault(key);
+      const defLabel = opts.labelFn ? opts.labelFn(ctx) : ctx.defaultSettingLabel(key);
+      btn.disabled = atDefault;
+      btn.classList.toggle("is-nondefault", !atDefault);
+      btn.textContent = atDefault ? `Default: ${defLabel}` : `↺ Default: ${defLabel}`;
+      btn.title = atDefault
+        ? `Currently at factory default (${defLabel})`
+        : `Reset to factory default (${defLabel})`;
+    },
+  };
+}
 
 export interface WidgetHandle {
   element: HTMLElement;
@@ -125,11 +230,12 @@ export function createSettingSwitch(key: string, labelText: string, subtitle = "
 
   const right = document.createElement("div");
   right.className = "ctrl-switch-meta";
+  const defPill = createDefaultPill(key);
   const diffChip = document.createElement("span");
   diffChip.className = "diff-chip";
   diffChip.hidden = true;
   const partial = createPartialKeyToggle("setting", key);
-  right.append(diffChip, partial.element);
+  right.append(defPill.element, diffChip, partial.element);
 
   wrap.append(main, right);
 
@@ -150,6 +256,7 @@ export function createSettingSwitch(key: string, labelText: string, subtitle = "
       input.checked = val;
       wrap.classList.toggle("is-omitted", !inc);
       wrap.classList.toggle("is-changed", chg);
+      defPill.update(ctx);
       diffChip.hidden = !chg;
       if (chg) diffChip.textContent = `was ${ctx.deviceSettingLabel(key)}`;
       partial.update(ctx);
@@ -217,10 +324,11 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
   const wpmUnit = document.createElement("span");
   wpmUnit.className = "small muted mono";
   wpmUnit.textContent = "WPM";
+  const wpmDefPill = createDefaultPill("wpm");
   const wpmDiff = document.createElement("span");
   wpmDiff.className = "diff-chip";
   wpmDiff.hidden = true;
-  wpmRow.append(wpmLbl, wpmSlider, wpmNum, wpmUnit, wpmDiff);
+  wpmRow.append(wpmLbl, wpmSlider, wpmNum, wpmUnit, wpmDefPill.element, wpmDiff);
   root.append(wpmRow);
 
   const applyWpm = (rawVal: number) => {
@@ -245,11 +353,20 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
   // Farnsworth row
   const farnRow = document.createElement("div");
   farnRow.className = "farn-row";
+  const farnLeft = document.createElement("div");
+  farnLeft.className = "inline-label-with-info";
   const farnToggleLbl = document.createElement("label");
   farnToggleLbl.className = "inline-check small";
   const farnChk = document.createElement("input");
   farnChk.type = "checkbox";
-  farnToggleLbl.append(farnChk, document.createTextNode("Farnsworth spacing (slower word speed)"));
+  farnToggleLbl.append(farnChk, document.createTextNode("Farnsworth spacing (slower message word speed)"));
+  const farnInfo = createInfoPopover(
+    "Farnsworth Spacing",
+    hasSpeedKnob
+      ? "Sends each individual Morse letter at your Character Speed, while stretching the pauses between letters and words to a slower Word Speed. When keying paddles by hand you space characters yourself, so Farnsworth mainly shapes stored CW message playback (/msg 1–4). Turning the front Speed knob scales both speeds together to keep the same feel."
+      : "Sends each individual Morse letter at your Message Speed, while stretching the pauses between letters and words to a slower Word Speed. Applies to stored CW message playback (/msg 1–4) only.",
+  );
+  farnLeft.append(farnToggleLbl, farnInfo);
   const farnControls = document.createElement("div");
   farnControls.className = "farn-controls";
   const farnSlider = document.createElement("input");
@@ -269,7 +386,7 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
   const farnBadge = document.createElement("span");
   farnBadge.className = "small muted mono";
   farnControls.append(farnSlider, farnNum, farnBadge);
-  farnRow.append(farnToggleLbl, farnControls);
+  farnRow.append(farnLeft, farnControls);
   root.append(farnRow);
 
   farnChk.addEventListener("change", () => {
@@ -301,18 +418,37 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
   let minInput: HTMLInputElement | null = null;
   let maxInput: HTMLInputElement | null = null;
   let knobNote: HTMLElement | null = null;
+  let knobDefPill: ReturnType<typeof createDefaultPill> | null = null;
 
   if (hasSpeedKnob) {
     knobBarWrap = document.createElement("div");
     knobBarWrap.className = "knob-sweep-box";
     const knobHead = document.createElement("div");
     knobHead.className = "row spread";
+    const kTitleWrap = document.createElement("div");
+    kTitleWrap.className = "inline-label-with-info";
     const kTitle = document.createElement("span");
     kTitle.className = "small";
     kTitle.innerHTML = "<strong>Front Speed Knob Range</strong> (<code>/wpmmin</code> – <code>/wpmmax</code>)";
+    const kInfo = createInfoPopover(
+      "Front Speed Knob Range",
+      "Sets the slowest WPM (knob turned all the way left) and fastest WPM (knob turned all the way right) for the physical Speed knob on the front panel. Turning the knob overrides the saved starting speed.",
+    );
+    kTitleWrap.append(kTitle, kInfo);
+    const kHeadRight = document.createElement("div");
+    kHeadRight.className = "row";
     knobNote = document.createElement("span");
     knobNote.className = "small muted mono";
-    knobHead.append(kTitle, knobNote);
+    knobDefPill = createDefaultPill("wpmmin", {
+      labelFn: (ctx) => `${ctx.factoryConfig.settings.wpmmin}–${ctx.factoryConfig.settings.wpmmax} WPM`,
+      isDefaultFn: (ctx) => ctx.isSettingAtDefault("wpmmin") && ctx.isSettingAtDefault("wpmmax"),
+      onReset: (ctx) => ctx.setSettingsBatch({
+        wpmmin: ctx.factoryConfig.settings.wpmmin,
+        wpmmax: ctx.factoryConfig.settings.wpmmax,
+      }),
+    });
+    kHeadRight.append(knobNote, knobDefPill.element);
+    knobHead.append(kTitleWrap, kHeadRight);
 
     const trackOuter = document.createElement("div");
     trackOuter.className = "knob-sweep-track";
@@ -330,24 +466,24 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
     inputsRow.className = "row spread";
     const minLbl = document.createElement("label");
     minLbl.className = "inline-group small";
-    minLbl.textContent = "CCW Min ";
+    minLbl.textContent = "Slowest (knob left) ";
     minInput = document.createElement("input");
     minInput.type = "number";
     minInput.min = "5";
     minInput.max = "59";
     minInput.className = "input num-pill";
-    minInput.setAttribute("aria-label", "Speed knob minimum WPM");
+    minInput.setAttribute("aria-label", "Speed knob slowest WPM (turned fully left)");
     minLbl.append(minInput, document.createTextNode("WPM"));
 
     const maxLbl = document.createElement("label");
     maxLbl.className = "inline-group small";
-    maxLbl.textContent = "CW Max ";
+    maxLbl.textContent = "Fastest (knob right) ";
     maxInput = document.createElement("input");
     maxInput.type = "number";
     maxInput.min = "6";
     maxInput.max = "60";
     maxInput.className = "input num-pill";
-    maxInput.setAttribute("aria-label", "Speed knob maximum WPM");
+    maxInput.setAttribute("aria-label", "Speed knob fastest WPM (turned fully right)");
     maxLbl.append(maxInput, document.createTextNode("WPM"));
 
     minInput.addEventListener("change", () => {
@@ -391,9 +527,9 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
   weightsInputsRow.className = "weights-inputs";
   const wFields: Record<string, HTMLInputElement> = {};
   for (const [subKey, lblText, bounds] of [
-    ["dah", `Dah (${WEIGHT_BOUNDS.dah.min}–${WEIGHT_BOUNDS.dah.max})`, WEIGHT_BOUNDS.dah],
-    ["charSpace", `Char Gap (${WEIGHT_BOUNDS.charSpace.min}–${WEIGHT_BOUNDS.charSpace.max})`, WEIGHT_BOUNDS.charSpace],
-    ["wordSpace", `Word Gap (${WEIGHT_BOUNDS.wordSpace.min}–${WEIGHT_BOUNDS.wordSpace.max})`, WEIGHT_BOUNDS.wordSpace],
+    ["dah", `Dah (${WEIGHT_BOUNDS.dah.min}–${WEIGHT_BOUNDS.dah.max} · default 3.0)`, WEIGHT_BOUNDS.dah],
+    ["charSpace", `Char Gap (${WEIGHT_BOUNDS.charSpace.min}–${WEIGHT_BOUNDS.charSpace.max} · default 3.0)`, WEIGHT_BOUNDS.charSpace],
+    ["wordSpace", `Word Gap (${WEIGHT_BOUNDS.wordSpace.min}–${WEIGHT_BOUNDS.wordSpace.max} · default 7.0)`, WEIGHT_BOUNDS.wordSpace],
   ] as const) {
     const l = document.createElement("label");
     l.textContent = lblText;
@@ -442,7 +578,16 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
   });
   weightBtns.append(resetWeightsBtn, heavyDahBtn, hearRhythmBtn);
 
-  weightsBody.append(rhythmViz, weightsInputsRow, weightBtns);
+  const weightsHint = document.createElement("div");
+  weightsHint.className = "inline-label-with-info small muted";
+  weightsHint.append(
+    document.createTextNode("All lengths are ratios to 1 dit (standard PARIS timing: 3 / 3 / 7)."),
+    createInfoPopover(
+      "Morse Weights",
+      "Adjusts element lengths in multiples of a single dit: standard Morse uses a 3-dit dah, 3-dit space between letters, and 7-dit space between words. Slight dah weighting (like 3.2–3.4) adds a heavier rhythmic feel.",
+    ),
+  );
+  weightsBody.append(weightsHint, rhythmViz, weightsInputsRow, weightBtns);
   weightsDetails.append(weightsBody);
   root.append(weightsDetails);
 
@@ -463,6 +608,7 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
 
       if (document.activeElement !== wpmSlider) wpmSlider.value = String(wpm);
       if (document.activeElement !== wpmNum) wpmNum.value = String(wpm);
+      wpmDefPill.update(ctx);
       const wpmChg = ctx.isSettingChanged("wpm") || ctx.isSettingChanged("wordWpm");
       wpmRow.classList.toggle("is-changed", wpmChg);
       wpmDiff.hidden = !wpmChg;
@@ -504,6 +650,7 @@ export function createSpeedWidget({ hasSpeedKnob, compact = false }: { hasSpeedK
         knobNote.textContent = outOfRange
           ? `${minV}–${maxV} WPM (start ${wpm} outside knob sweep)`
           : `${minV}–${maxV} WPM · start ${wpm} WPM`;
+        knobDefPill?.update(ctx);
         knobBarWrap?.classList.toggle("is-changed", ctx.isSettingChanged("wpmmin") || ctx.isSettingChanged("wpmmax"));
       }
 
@@ -619,10 +766,14 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
     const lbl = document.createElement("label");
     lbl.className = "small";
     lbl.innerHTML = `<strong>${titleTxt}</strong> (<code>/${key}</code>)`;
+    const rightMeta = document.createElement("div");
+    rightMeta.className = "row";
+    const defPill = createDefaultPill(key);
     const diff = document.createElement("span");
     diff.className = "diff-chip";
     diff.hidden = true;
-    top.append(lbl, diff);
+    rightMeta.append(defPill.element, diff);
+    top.append(lbl, rightMeta);
 
     const row = document.createElement("div");
     row.className = "slider-field-row";
@@ -653,7 +804,7 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
     slider.addEventListener("input", () => commit(Number(slider.value)));
     num.addEventListener("change", () => commit(Number(num.value)));
 
-    return { el: f, slider, num, diff };
+    return { el: f, slider, num, diff, defPill };
   };
 
   const leadField = makeTimingField("pttlead", "PTT Lead Delay", 500, 5);
@@ -686,6 +837,7 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
 
       if (document.activeElement !== leadField.slider) leadField.slider.value = String(lead);
       if (document.activeElement !== leadField.num) leadField.num.value = String(lead);
+      leadField.defPill.update(ctx);
       const leadChg = ctx.isSettingChanged("pttlead");
       leadField.el.classList.toggle("is-changed", leadChg);
       leadField.diff.hidden = !leadChg;
@@ -693,6 +845,7 @@ export function createPttTimingWidget({ scopeLabel, compact = false }: { scopeLa
 
       if (document.activeElement !== hangField.slider) hangField.slider.value = String(hang);
       if (document.activeElement !== hangField.num) hangField.num.value = String(hang);
+      hangField.defPill.update(ctx);
       const hangChg = ctx.isSettingChanged("ptthang");
       hangField.el.classList.toggle("is-changed", hangChg);
       hangField.diff.hidden = !hangChg;
@@ -765,10 +918,11 @@ export function createLedWidget({
   const unit = document.createElement("span");
   unit.className = "small muted mono";
   unit.textContent = "%";
+  const brightDefPill = createDefaultPill("ledbrightness");
   const diffChip = document.createElement("span");
   diffChip.className = "diff-chip";
   diffChip.hidden = true;
-  sliderRow.append(dot, lbl, slider, num, unit, diffChip);
+  sliderRow.append(dot, lbl, slider, num, unit, brightDefPill.element, diffChip);
   root.append(sliderRow);
 
   const commitBright = (raw: number) => {
@@ -838,6 +992,7 @@ export function createLedWidget({
       if (document.activeElement !== slider) slider.value = String(pct);
       if (document.activeElement !== num) num.value = String(pct);
       sliderRow.classList.toggle("is-dimmed", !on);
+      brightDefPill.update(ctx);
       const chg = ctx.isSettingChanged("ledbrightness");
       sliderRow.classList.toggle("is-changed", chg);
       diffChip.hidden = !chg;
@@ -1088,20 +1243,106 @@ export function createMessagesWidget({
 }): WidgetHandle {
   let latestCtx: ConfigViewContext | null = null;
   let previewingSlot: string | null = null;
+  const expandedDetachedSlots = new Set<string>();
 
   const root = document.createElement("div");
   root.className = `messages-stack${compact ? " is-compact" : ""}`;
   root.id = "messages-editor";
 
+  // Quick Callsign & Memory Template Bar (General CQ / POTA / Contest)
+  const callBar = document.createElement("div");
+  callBar.className = "callsign-fill-bar";
+  const callLeft = document.createElement("label");
+  callLeft.className = "inline-group small";
+  callLeft.innerHTML = "<strong>Quick fill with your callsign:</strong>";
+  const callInput = document.createElement("input");
+  callInput.type = "text";
+  callInput.className = "input mono callsign-input";
+  callInput.maxLength = 16;
+  callInput.placeholder = "N1RWJ";
+  callInput.setAttribute("aria-label", "Your amateur radio callsign for CW message templates");
+  try {
+    callInput.value = localStorage.getItem(CALLSIGN_STORAGE_KEY) || "";
+  } catch {}
+  callInput.addEventListener("input", () => {
+    const clean = callInput.value.toUpperCase().replace(/[^A-Z0-9/]/g, "");
+    if (clean !== callInput.value) callInput.value = clean;
+    try {
+      if (clean) localStorage.setItem(CALLSIGN_STORAGE_KEY, clean);
+      else localStorage.removeItem(CALLSIGN_STORAGE_KEY);
+    } catch {}
+  });
+  callLeft.append(callInput);
+
+  const callBtns = document.createElement("div");
+  callBtns.className = "row";
+  const applyTemplate = (kind: "pota" | "cq" | "contest") => {
+    if (!latestCtx) return;
+    const rawCall = callInput.value.trim();
+    if (!rawCall) {
+      callInput.focus();
+      callInput.setCustomValidity?.("Enter your callsign first");
+      callInput.reportValidity?.();
+      setTimeout(() => callInput.setCustomValidity?.(""), 1500);
+      return;
+    }
+    const c = rawCall.toLowerCase();
+    const hasExisting = MESSAGE_SLOTS.some((s) => (latestCtx!.effective.messages[s] || "").trim().length > 0);
+    if (hasExisting && !window.confirm(`Replace Messages 1–4 with ${kind.toUpperCase()} templates for ${rawCall.toUpperCase()}?`)) {
+      return;
+    }
+    const templates: Record<string, Record<string, string>> = {
+      pota: {
+        "1": `cq pota cq pota de ${c} ${c} k`,
+        "2": c,
+        "3": "ur 599 599 <bk>",
+        "4": `tu 73 ${c} <sk>`,
+      },
+      cq: {
+        "1": `cq cq de ${c} ${c} k`,
+        "2": c,
+        "3": "ur 599 599 <bk>",
+        "4": `tu 73 de ${c} <sk>`,
+      },
+      contest: {
+        "1": `cq test de ${c} ${c} k`,
+        "2": c,
+        "3": "5nn <bk>",
+        "4": `tu ${c}`,
+      },
+    };
+    latestCtx.setMessagesBatch(templates[kind], `Populated ${kind.toUpperCase()} CW messages for ${rawCall.toUpperCase()}.`);
+  };
+  for (const [kind, label] of [
+    ["pota", "Fill POTA"],
+    ["cq", "Fill General CQ"],
+    ["contest", "Fill Contest"],
+  ] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip-btn";
+    b.textContent = label;
+    b.addEventListener("click", () => applyTemplate(kind));
+    callBtns.append(b);
+  }
+  callBar.append(callLeft, callBtns);
+  root.append(callBar);
+
   const ARROWS = ["←", "↓", "↑", "→"];
   const slots: Array<{
     slot: string;
     card: HTMLElement;
+    titleEl: HTMLElement;
     metaEl: HTMLElement;
     triggerBadges: HTMLElement;
     btnSelect: HTMLSelectElement | null;
     btnPartial: ReturnType<typeof createPartialKeyToggle> | null;
     msgPartial: ReturnType<typeof createPartialKeyToggle>;
+    detachedNotice: HTMLElement;
+    detachedText: HTMLElement;
+    detachedToggleBtn: HTMLButtonElement;
+    detachedClearBtn: HTMLButtonElement;
+    editorBody: HTMLElement;
     input: HTMLInputElement;
     morseEl: HTMLElement;
     prosignRow: HTMLElement;
@@ -1131,13 +1372,13 @@ export function createMessagesWidget({
       cap.title = `Top panel physical blue button Msg ${slot} (${ARROWS[i]})`;
       titleWrap.append(cap);
     }
-    const title = document.createElement("strong");
-    title.textContent = `Message ${slot}`;
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = `Message ${slot}`;
     const metaEl = document.createElement("span");
     metaEl.className = "small muted mono";
     const triggerBadges = document.createElement("span");
     triggerBadges.className = "msg-trigger-badges";
-    titleWrap.append(title, metaEl, triggerBadges);
+    titleWrap.append(titleEl, metaEl, triggerBadges);
 
     const headRight = document.createElement("div");
     headRight.className = "row";
@@ -1160,7 +1401,10 @@ export function createMessagesWidget({
         btnSelect.append(opt);
       }
       btnSelect.addEventListener("change", () => {
-        if (latestCtx && btnSelect) latestCtx.setMapping(buttonId, btnSelect.value);
+        if (latestCtx && btnSelect) {
+          if (btnSelect.value !== `msg${slot}`) expandedDetachedSlots.delete(slot);
+          latestCtx.setMapping(buttonId, btnSelect.value);
+        }
       });
       btnPartial = createPartialKeyToggle("mapping", buttonId, `Btn ${slot}`);
       btnWrap.append(lbl, btnSelect, btnPartial.element);
@@ -1170,6 +1414,36 @@ export function createMessagesWidget({
     const msgPartial = createPartialKeyToggle("message", slot);
     headRight.append(msgPartial.element);
     head.append(titleWrap, headRight);
+
+    // Slim notice shown when Top Button N is remapped away from Message N
+    const detachedNotice = document.createElement("div");
+    detachedNotice.className = "msg-detached-notice";
+    detachedNotice.hidden = true;
+    const detachedText = document.createElement("span");
+    detachedText.className = "small muted";
+    const detachedActions = document.createElement("div");
+    detachedActions.className = "row";
+    const detachedToggleBtn = document.createElement("button");
+    detachedToggleBtn.type = "button";
+    detachedToggleBtn.className = "chip-btn";
+    detachedToggleBtn.addEventListener("click", () => {
+      if (expandedDetachedSlots.has(slot)) expandedDetachedSlots.delete(slot);
+      else expandedDetachedSlots.add(slot);
+      if (latestCtx) updateSlots(latestCtx);
+    });
+    const detachedClearBtn = document.createElement("button");
+    detachedClearBtn.type = "button";
+    detachedClearBtn.className = "chip-btn";
+    detachedClearBtn.textContent = `Clear /msg ${slot}`;
+    detachedClearBtn.hidden = true;
+    detachedClearBtn.addEventListener("click", () => {
+      latestCtx?.setMessage(slot, "");
+    });
+    detachedActions.append(detachedToggleBtn, detachedClearBtn);
+    detachedNotice.append(detachedText, detachedActions);
+
+    const editorBody = document.createElement("div");
+    editorBody.className = "msg-editor-body";
 
     const input = document.createElement("input");
     input.type = "text";
@@ -1252,17 +1526,24 @@ export function createMessagesWidget({
       latestCtx?.setMessage(slot, input.value, { live: true });
     });
 
-    card.append(head, input, morseEl, prosignRow, actions, diffEl);
+    editorBody.append(input, morseEl, prosignRow, actions, diffEl);
+    card.append(head, detachedNotice, editorBody);
     root.append(card);
 
     slots.push({
       slot,
       card,
+      titleEl,
       metaEl,
       triggerBadges,
       btnSelect,
       btnPartial,
       msgPartial,
+      detachedNotice,
+      detachedText,
+      detachedToggleBtn,
+      detachedClearBtn,
+      editorBody,
       input,
       morseEl,
       prosignRow,
@@ -1273,83 +1554,115 @@ export function createMessagesWidget({
     });
   }
 
-  return {
-    element: root,
-    update(ctx) {
-      latestCtx = ctx;
-      const s = ctx.effective.settings;
-      const mappings = ctx.effective.mappings;
+  function updateSlots(ctx: ConfigViewContext) {
+    latestCtx = ctx;
+    const s = ctx.effective.settings;
+    const mappings = ctx.effective.mappings;
 
-      for (const item of slots) {
-        const val = ctx.effective.messages[item.slot] ?? "";
-        const inc = ctx.isMessageIncluded(item.slot);
-        const msgChg = ctx.isMessageChanged(item.slot);
-        const btnId = `button-${item.slot}`;
-        const btnChg = pairWithButtons ? ctx.isMappingChanged(btnId) : false;
+    for (const item of slots) {
+      const val = ctx.effective.messages[item.slot] ?? "";
+      const inc = ctx.isMessageIncluded(item.slot);
+      const msgChg = ctx.isMessageChanged(item.slot);
+      const btnId = `button-${item.slot}`;
+      const btnChg = pairWithButtons ? ctx.isMappingChanged(btnId) : false;
+      const targetAction = `msg${item.slot}`;
+      const btnAct = pairWithButtons ? (mappings[btnId] || "none") : targetAction;
+      const isButtonRemapped = pairWithButtons && btnAct !== targetAction;
 
-        if (document.activeElement !== item.input) item.input.value = val;
+      if (document.activeElement !== item.input) item.input.value = val;
 
-        const dur = estimateMessageDurationMs(val, s) / 1000;
-        const lenStr = `${val.length}/${MESSAGE_MAX_LENGTH} chars`;
+      // Cross-reference external inputs mapped to msgN
+      item.triggerBadges.textContent = "";
+      const externalTriggers: string[] = [];
+      for (const inp of ctx.mappingInputs.digital) {
+        if (pairWithButtons && inp.id === btnId) continue;
+        if (mappings[inp.id] === targetAction) {
+          externalTriggers.push(inp.label);
+          const b = document.createElement("span");
+          b.className = "badge badge-accent";
+          b.textContent = `Triggered by ${inp.label}`;
+          item.triggerBadges.append(b);
+        }
+      }
+
+      const dur = estimateMessageDurationMs(val, s) / 1000;
+      const lenStr = `${val.length}/${MESSAGE_MAX_LENGTH} chars`;
+
+      if (isButtonRemapped) {
+        const actionLabel = formatActionLabel(btnId, btnAct);
+        item.titleEl.textContent = `Button ${item.slot} → ${actionLabel}`;
+        item.metaEl.textContent = "";
+        item.detachedNotice.hidden = false;
+        const hasExternal = externalTriggers.length > 0;
+        const isExpanded = hasExternal || expandedDetachedSlots.has(item.slot);
+        item.editorBody.hidden = !isExpanded;
+        if (hasExternal) {
+          item.detachedText.textContent = `Button ${item.slot} sends ${actionLabel}. Message ${item.slot} below is still triggered by ${externalTriggers.join(", ")}.`;
+          item.detachedToggleBtn.hidden = true;
+          item.detachedClearBtn.hidden = true;
+        } else {
+          item.detachedText.textContent = val.trim()
+            ? `Button ${item.slot} sends ${actionLabel} (not Message ${item.slot}). Stored /msg ${item.slot} still contains "${val.slice(0, 32)}${val.length > 32 ? "…" : ""}" for /sendmsg.`
+            : `Button ${item.slot} sends ${actionLabel} — Message ${item.slot} is not assigned to any button.`;
+          item.detachedToggleBtn.hidden = false;
+          item.detachedToggleBtn.textContent = isExpanded ? `Hide /msg ${item.slot}` : `Edit /msg ${item.slot} (CLI only)…`;
+          item.detachedClearBtn.hidden = !val.trim();
+        }
+      } else {
+        item.titleEl.textContent = `Message ${item.slot}`;
         item.metaEl.textContent = val.trim()
           ? ` (/msg ${item.slot} · ${dur.toFixed(1)}s @ ${s.wpm} WPM · ${lenStr})`
           : ` (/msg ${item.slot} · empty · ${lenStr})`;
-
-        item.morseEl.textContent = val.trim()
-          ? encodeMorseDisplay(val)
-          : "(No CW characters)";
-
-        // In compact mode (MIDI), collapse prosigns & morse preview on empty unfocused slots
-        const hideExtras = compact && !val.trim() && document.activeElement !== item.input;
-        item.morseEl.hidden = hideExtras;
-        item.prosignRow.hidden = hideExtras;
-
-        // Cross-reference external inputs mapped to msgN
-        item.triggerBadges.textContent = "";
-        const targetAction = `msg${item.slot}`;
-        for (const inp of ctx.mappingInputs.digital) {
-          if (pairWithButtons && inp.id === btnId) continue;
-          if (mappings[inp.id] === targetAction) {
-            const b = document.createElement("span");
-            b.className = "badge badge-accent";
-            b.textContent = `Triggered by ${inp.label}`;
-            item.triggerBadges.append(b);
-          }
-        }
-
-        if (item.btnSelect && item.btnPartial) {
-          const btnAct = mappings[btnId] || "none";
-          if (document.activeElement !== item.btnSelect) item.btnSelect.value = btnAct;
-          item.btnSelect.classList.toggle("is-remapped", btnAct !== targetAction);
-          item.btnPartial.update(ctx);
-        }
-
-        item.msgPartial.update(ctx);
-        item.playLocalBtn.disabled = !val.trim();
-        if (!val.trim() && previewingSlot === item.slot) {
-          previewingSlot = null;
-          item.playLocalBtn.textContent = "Preview audio";
-        }
-
-        const hwBlocked = !ctx.connected || ctx.busy || ctx.isLegacy || msgChg;
-        const hwTip = msgChg
-          ? `Write changes to ${ctx.profile.shortName} first so the device plays your updated Message ${item.slot}`
-          : "";
-        if (item.hwPlayBtn) {
-          item.hwPlayBtn.disabled = hwBlocked;
-          item.hwPlayBtn.title = hwTip || `Play Message ${item.slot} locally on HaliKey Pro headphones`;
-        }
-        item.hwSendBtn.disabled = hwBlocked;
-        item.hwSendBtn.title = hwTip || `Transmit Message ${item.slot} over MIDI Note 30`;
-
-        item.card.classList.toggle("is-omitted", !inc);
-        item.card.classList.toggle("is-changed", msgChg || btnChg);
-        item.diffEl.hidden = !msgChg;
-        if (msgChg) {
-          item.diffEl.textContent = `Device currently has: "${ctx.deviceConfig?.messages?.[item.slot] || "(empty)"}"`;
-        }
+        item.detachedNotice.hidden = true;
+        item.editorBody.hidden = false;
       }
-    },
+
+      item.morseEl.textContent = val.trim()
+        ? encodeMorseDisplay(val)
+        : "(No CW characters)";
+
+      // In compact mode (MIDI), collapse prosigns & morse preview on empty unfocused slots
+      const hideExtras = compact && !val.trim() && document.activeElement !== item.input;
+      item.morseEl.hidden = hideExtras;
+      item.prosignRow.hidden = hideExtras;
+
+      if (item.btnSelect && item.btnPartial) {
+        if (document.activeElement !== item.btnSelect) item.btnSelect.value = btnAct;
+        item.btnSelect.classList.toggle("is-remapped", isButtonRemapped);
+        item.btnPartial.update(ctx);
+      }
+
+      item.msgPartial.update(ctx);
+      item.playLocalBtn.disabled = !val.trim();
+      if (!val.trim() && previewingSlot === item.slot) {
+        previewingSlot = null;
+        item.playLocalBtn.textContent = "Preview audio";
+      }
+
+      const hwBlocked = !ctx.connected || ctx.busy || ctx.isLegacy || msgChg;
+      const hwTip = msgChg
+        ? `Write changes to ${ctx.profile.shortName} first so the device plays your updated Message ${item.slot}`
+        : "";
+      if (item.hwPlayBtn) {
+        item.hwPlayBtn.disabled = hwBlocked;
+        item.hwPlayBtn.title = hwTip || `Play Message ${item.slot} locally on HaliKey Pro headphones`;
+      }
+      item.hwSendBtn.disabled = hwBlocked;
+      item.hwSendBtn.title = hwTip || `Transmit Message ${item.slot} over MIDI Note 30`;
+
+      item.card.classList.toggle("is-omitted", !inc && !isButtonRemapped);
+      item.card.classList.toggle("is-changed", msgChg || btnChg);
+      item.card.classList.toggle("is-button-remapped", isButtonRemapped);
+      item.diffEl.hidden = !msgChg;
+      if (msgChg) {
+        item.diffEl.textContent = `Device currently has: "${ctx.deviceConfig?.messages?.[item.slot] || "(empty)"}"`;
+      }
+    }
+  }
+
+  return {
+    element: root,
+    update: updateSlots,
   };
 }
 
@@ -1399,12 +1712,13 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
   const debTitle = document.createElement("div");
   debTitle.innerHTML = "<strong>Contact Debounce</strong> (<code>/debounce</code>)<div class=\"small muted\">Auto scales to 1/8 dit (2–20 ms) based on WPM.</div>";
   const debPartial = createPartialKeyToggle("setting", "debounce");
+  const debDefPill = createDefaultPill("debounce");
   const debDiff = document.createElement("span");
   debDiff.className = "diff-chip";
   debDiff.hidden = true;
   const debRight = document.createElement("div");
   debRight.className = "row";
-  debRight.append(debDiff, debPartial.element);
+  debRight.append(debDefPill.element, debDiff, debPartial.element);
   debHead.append(debTitle, debRight);
 
   const debControls = document.createElement("div");
@@ -1453,12 +1767,13 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
   const menuTitle = document.createElement("div");
   menuTitle.innerHTML = "<strong>OLED Menu Auto-Close</strong> (<code>/menutimeout</code>)<div class=\"small muted\">Inactivity timeout in seconds (0 = never; OLED menu clamps 0–600s).</div>";
   const menuPartial = createPartialKeyToggle("setting", "menutimeout");
+  const menuDefPill = createDefaultPill("menutimeout");
   const menuDiff = document.createElement("span");
   menuDiff.className = "diff-chip";
   menuDiff.hidden = true;
   const menuRight = document.createElement("div");
   menuRight.className = "row";
-  menuRight.append(menuDiff, menuPartial.element);
+  menuRight.append(menuDefPill.element, menuDiff, menuPartial.element);
   menuHead.append(menuTitle, menuRight);
 
   const menuCtrl = document.createElement("div");
@@ -1510,6 +1825,7 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
       const debChg = ctx.isSettingChanged("debounce");
       debBox.classList.toggle("is-omitted", !ctx.isSettingIncluded("debounce"));
       debBox.classList.toggle("is-changed", debChg);
+      debDefPill.update(ctx);
       debDiff.hidden = !debChg;
       if (debChg) debDiff.textContent = `was ${ctx.deviceSettingLabel("debounce")}`;
       debPartial.update(ctx);
@@ -1524,6 +1840,7 @@ export function createAdvancedDiagnosticsDrawer(): WidgetHandle {
         const mtChg = ctx.isSettingChanged("menutimeout");
         menuBox.classList.toggle("is-omitted", !ctx.isSettingIncluded("menutimeout"));
         menuBox.classList.toggle("is-changed", mtChg);
+        menuDefPill.update(ctx);
         menuDiff.hidden = !mtChg;
         if (mtChg) menuDiff.textContent = `was ${ctx.deviceSettingLabel("menutimeout")}`;
         menuPartial.update(ctx);

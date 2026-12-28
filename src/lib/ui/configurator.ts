@@ -499,6 +499,12 @@ export function initConfigurator({
           render();
         }
       },
+      setMessagesBatch: (patch, note = "") => {
+        for (const [slot, text] of Object.entries(patch)) {
+          draft.messages[slot] = text;
+        }
+        markDraftModified(note);
+      },
       omitMessage,
       includeGroup: ({ settings = [], mappings = [], messages = [] }, label = "") => {
         const eff = getEffectiveConfig();

@@ -23,6 +23,8 @@ import { createHardwarePanel } from "../../panel_svg.ts";
 import { pulseTargetElement, type ConfigViewContext } from "../config_context.ts";
 import {
   createAdvancedDiagnosticsDrawer,
+  createDefaultPill,
+  createInfoPopover,
   createJackCardWidget,
   createLedWidget,
   createMessagesWidget,
@@ -145,11 +147,12 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   modeLbl.innerHTML = `<strong>Operating Mode</strong> (<code>/mode</code>)`;
   const modeMetaRight = document.createElement("div");
   modeMetaRight.className = "row";
+  const modeDefPill = createDefaultPill("mode");
   const modeDiff = document.createElement("span");
   modeDiff.className = "diff-chip";
   modeDiff.hidden = true;
   const modePartial = createPartialKeyToggle("setting", "mode");
-  modeMetaRight.append(modeDiff, modePartial.element);
+  modeMetaRight.append(modeDefPill.element, modeDiff, modePartial.element);
   modeHead.append(modeLbl, modeMetaRight);
 
   const modeGrid = document.createElement("div");
@@ -223,11 +226,12 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   mixerTitle.innerHTML = `<strong>Front Volume Knob Mixing</strong> (<code>/volmode</code>)`;
   const mixerRight = document.createElement("div");
   mixerRight.className = "row";
+  const mixerDefPill = createDefaultPill("volmode");
   const mixerDiff = document.createElement("span");
   mixerDiff.className = "diff-chip";
   mixerDiff.hidden = true;
   const mixerPartial = createPartialKeyToggle("setting", "volmode");
-  mixerRight.append(mixerDiff, mixerPartial.element);
+  mixerRight.append(mixerDefPill.element, mixerDiff, mixerPartial.element);
   mixerHead.append(mixerTitle, mixerRight);
 
   const mixerCards = document.createElement("div");
@@ -320,11 +324,12 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   toneLbl.innerHTML = `<strong>Sidetone Pitch</strong> (<code>/tone</code>)`;
   const toneMetaRight = document.createElement("div");
   toneMetaRight.className = "row";
+  const toneDefPill = createDefaultPill("tone");
   const toneDiff = document.createElement("span");
   toneDiff.className = "diff-chip";
   toneDiff.hidden = true;
   const tonePartial = createPartialKeyToggle("setting", "tone");
-  toneMetaRight.append(toneDiff, tonePartial.element);
+  toneMetaRight.append(toneDefPill.element, toneDiff, tonePartial.element);
   toneHead.append(toneLbl, toneMetaRight);
 
   const toneRow = document.createElement("div");
@@ -366,14 +371,24 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
   const rampHead = document.createElement("div");
   rampHead.className = "row spread";
   const rampLbl = document.createElement("div");
-  rampLbl.innerHTML = `<strong>Keying Envelope Ramp</strong> (<code>/ramp</code>)`;
+  rampLbl.className = "inline-label-with-info";
+  const rampTitleSpan = document.createElement("span");
+  rampTitleSpan.innerHTML = `<strong>Keying Envelope Ramp</strong> (<code>/ramp</code>)`;
+  rampLbl.append(
+    rampTitleSpan,
+    createInfoPopover(
+      "Keying Envelope Ramp",
+      "Rise and fall fade time (1–20 ms) applied to the headphone sidetone edges. Shorter values sound crisper; 5–8 ms softens key clicks without sounding mushy at high WPM.",
+    ),
+  );
   const rampMetaRight = document.createElement("div");
   rampMetaRight.className = "row";
+  const rampDefPill = createDefaultPill("ramp");
   const rampDiff = document.createElement("span");
   rampDiff.className = "diff-chip";
   rampDiff.hidden = true;
   const rampPartial = createPartialKeyToggle("setting", "ramp");
-  rampMetaRight.append(rampDiff, rampPartial.element);
+  rampMetaRight.append(rampDefPill.element, rampDiff, rampPartial.element);
   rampHead.append(rampLbl, rampMetaRight);
 
   const rampRow = document.createElement("div");
@@ -760,6 +775,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
       const modeChg = ctx.isSettingChanged("mode");
       modeBox.classList.toggle("is-omitted", !ctx.isSettingIncluded("mode"));
       modeBox.classList.toggle("is-changed", modeChg || ctx.isSettingChanged("amemory") || ctx.isSettingChanged("swmsg"));
+      modeDefPill.update(ctx);
       modeDiff.hidden = !modeChg;
       if (modeChg) modeDiff.textContent = `was ${ctx.deviceSettingLabel("mode")}`;
       modePartial.update(ctx);
@@ -780,6 +796,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
       const volChg = ctx.isSettingChanged("volmode");
       mixerBox.classList.toggle("is-omitted", !ctx.isSettingIncluded("volmode"));
       mixerBox.classList.toggle("is-changed", volChg);
+      mixerDefPill.update(ctx);
       mixerDiff.hidden = !volChg;
       if (volChg) mixerDiff.textContent = `was ${ctx.deviceSettingLabel("volmode")}`;
       mixerPartial.update(ctx);
@@ -799,6 +816,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
       toneZoneHint.className = outsideOled ? "small jack-inline-warn" : "small muted";
       const toneChg = ctx.isSettingChanged("tone");
       toneWrap.classList.toggle("is-changed", toneChg);
+      toneDefPill.update(ctx);
       toneDiff.hidden = !toneChg;
       if (toneChg) toneDiff.textContent = `was ${ctx.deviceSettingLabel("tone")}`;
       tonePartial.update(ctx);
@@ -810,6 +828,7 @@ export function mountProLayout(container: HTMLElement): DeviceLayoutHandle {
       rampPath.setAttribute("d", `M4 22 L${4 + slopeDx} 5 L${80 - slopeDx} 5 L80 22`);
       const rampChg = ctx.isSettingChanged("ramp");
       rampWrap.classList.toggle("is-changed", rampChg);
+      rampDefPill.update(ctx);
       rampDiff.hidden = !rampChg;
       if (rampChg) rampDiff.textContent = `was ${ctx.deviceSettingLabel("ramp")}`;
       rampPartial.update(ctx);

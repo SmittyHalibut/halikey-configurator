@@ -27,9 +27,12 @@ export interface ConfigViewContext {
   audioEngine: any;
 
   // Query helpers
+  factoryConfig: any;
   hasSetting: (key: string) => boolean;
   isSettingIncluded: (key: string) => boolean;
   isSettingChanged: (key: string) => boolean;
+  isSettingAtDefault: (key: string) => boolean;
+  defaultSettingLabel: (key: string) => string;
   isMappingIncluded: (inputId: string) => boolean;
   isMappingChanged: (inputId: string) => boolean;
   isMessageIncluded: (slot: string) => boolean;
@@ -43,11 +46,13 @@ export interface ConfigViewContext {
   // Mutation callbacks (patch in-place without tearing down DOM)
   setSetting: (key: string, value: any) => void;
   setSettingsBatch: (patch: Record<string, any>, note?: string) => void;
+  resetSettingToDefault: (key: string) => void;
   omitSetting: (key: string) => void;
   setMapping: (inputId: string, action: string) => void;
   setMappingsBatch: (patch: Record<string, string>, note?: string) => void;
   omitMapping: (inputId: string) => void;
   setMessage: (slot: string, text: string, opts?: { live?: boolean }) => void;
+  setMessagesBatch: (patch: Record<string, string>, note?: string) => void;
   omitMessage: (slot: string) => void;
   includeGroup: (spec: { settings?: string[]; mappings?: string[]; messages?: string[] }, label?: string) => void;
   resetMappingsToDefaults: () => void;
@@ -77,6 +82,7 @@ export function createConfigViewContext(raw: {
   setMappingsBatch: (patch: Record<string, string>, note?: string) => void;
   omitMapping: (inputId: string) => void;
   setMessage: (slot: string, text: string, opts?: { live?: boolean }) => void;
+  setMessagesBatch: (patch: Record<string, string>, note?: string) => void;
   omitMessage: (slot: string) => void;
   includeGroup: (spec: { settings?: string[]; mappings?: string[]; messages?: string[] }, label?: string) => void;
   resetMappingsToDefaults: () => void;
@@ -113,6 +119,17 @@ export function createConfigViewContext(raw: {
       isMessageIncluded(slot) &&
       (raw.draft.messages[slot] ?? "").trim().toLowerCase() !== (raw.deviceConfig.messages[slot] ?? "").trim().toLowerCase(),
     );
+
+  const isSettingAtDefault = (key: string) =>
+    valuesEqual(raw.effective.settings[key], factory.settings[key]);
+
+  const defaultSettingLabel = (key: string) =>
+    formatSettingValue(key, factory.settings[key]);
+
+  const resetSettingToDefault = (key: string) => {
+    const defVal = factory.settings[key];
+    raw.setSetting(key, key === "weights" && defVal ? { ...defVal } : defVal);
+  };
 
   const deviceSettingLabel = (key: string) =>
     sameDeviceConnected ? formatSettingValue(key, raw.deviceConfig.settings[key]) : "";
@@ -161,10 +178,14 @@ export function createConfigViewContext(raw: {
 
   return {
     ...raw,
+    factoryConfig: factory,
     settingDefMap,
     hasSetting,
     isSettingIncluded,
     isSettingChanged,
+    isSettingAtDefault,
+    defaultSettingLabel,
+    resetSettingToDefault,
     isMappingIncluded,
     isMappingChanged,
     isMessageIncluded,

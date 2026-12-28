@@ -4,6 +4,16 @@ This site deploys continuously from `main` without versioned releases. Notable u
 
 ## 2026-12-28
 
+### Added
+
+- **Inline `?` help popovers** explaining **Farnsworth spacing** (and why it primarily shapes stored CW message playback while hand-keyed paddles are spaced manually), **Front Speed Knob Range**, **Morse Weights**, and **Keying Envelope Ramp**, plus plain-English Speed Knob endpoint labels (`Slowest (knob left)` / `Fastest (knob right)`).
+- **Always-visible factory default indicators & 1-click reset pills** across settings (including Operating Mode, Speed, Knob Range, Sidetone Pitch, Keying Ramp, Volume Mixing, PTT timings, LED brightness, Debounce, OLED Menu Timeout, and explicit `default 3.0 / 3.0 / 7.0` hints on Morse Weights), so factory defaults remain visible even after saving or offline.
+- **Quick Callsign & CW Memory Fill bar** above Messages 1–4 (persists your callsign locally and pre-populates **POTA**, **General CQ**, or **Contest** templates with overwrite confirmation).
+
+### Changed
+
+- **Remapped Top Blue Button UX (HaliKey Pro):** remapping a top blue button away from `Send Message N` now updates the row title to `Button N → <Action>`, displays a clear detached-slot notice, and collapses the unused Message editor (unless another physical input still triggers that slot), with 1-click `Edit /msg N (CLI only)…` and `Clear /msg N` controls.
+
 ### Fixed
 
 - Verified live **HaliKey Pro v3.0 (`2026-12-21.0`)** hardware over USB Serial (`VID 0x2E8A`, `PID 0x10CD`), adding golden bench fixture [tests/fixtures/pro-2026-12-21.0.json](tests/fixtures/pro-2026-12-21.0.json) and regression tests.
