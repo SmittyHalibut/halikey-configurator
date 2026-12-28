@@ -111,7 +111,7 @@ export function createConfigViewContext(raw: {
     Boolean(
       sameDeviceConnected &&
       isMessageIncluded(slot) &&
-      (raw.draft.messages[slot] ?? "").trim() !== (raw.deviceConfig.messages[slot] ?? "").trim(),
+      (raw.draft.messages[slot] ?? "").trim().toLowerCase() !== (raw.deviceConfig.messages[slot] ?? "").trim().toLowerCase(),
     );
 
   const deviceSettingLabel = (key: string) =>

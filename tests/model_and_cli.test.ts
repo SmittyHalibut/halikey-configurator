@@ -28,6 +28,7 @@ import {
   serializeDumpScript,
 } from "../src/lib/cli_protocol.ts";
 import midiFixture from "./fixtures/midi-2026-12-21.0.json" with { type: "json" };
+import proFixture from "./fixtures/pro-2026-12-21.0.json" with { type: "json" };
 import { BUILTIN_PRESETS, getBuiltinPresetsForDevice } from "../src/lib/presets_builtin.ts";
 import { buildMessageTimeline, computeMorseTiming, encodeMorseDisplay, tokenizeMessage } from "../src/lib/sim/morse.ts";
 
@@ -444,4 +445,57 @@ test("regression: MIDI /dump with /map defaults infers midi without Pro inputs, 
   );
   assert.equal(trickyShow.deviceModel, "midi");
   assert.equal(trickyShow.deviceId, "YK9P");
+});
+
+test("golden bench fixture: physical HaliKey Pro v3.0 (2026-12-21.0) /show, /dump, /status, and case-insensitive message readback", () => {
+  const parsedDump = parseDumpText(proFixture.dump);
+  assert.deepEqual(parsedDump.warnings, []);
+  assert.equal(parsedDump.inferredDevice, "pro");
+  assert.equal(parsedDump.inferredConfidence, "explicit");
+  assert.equal(parsedDump.preset.settings.tone, 450);
+  assert.equal(parsedDump.preset.settings.wpm, 35);
+  assert.equal(parsedDump.preset.settings.wordWpm, null);
+  assert.equal(parsedDump.preset.mappings["paddle-sleeve"], "none");
+  assert.equal(parsedDump.preset.mappings["ohis-ptt"], "ptt");
+  assert.equal(parsedDump.preset.mappings["speed-knob"], "speed");
+
+  const parsedShow = parseShowText(proFixture.show, { dumpParsed: parsedDump });
+  assert.equal(parsedShow.deviceModel, "pro");
+  assert.equal(parsedShow.firmware, "2026-12-21.0");
+  assert.equal(parsedShow.deviceId, "JJAY");
+  assert.equal(parsedShow.legacyFirmware, false);
+  assert.deepEqual(parsedShow.disabledInputs, ["paddle-sleeve"]);
+
+  // Multiple comma-separated human labels in real /show wording
+  const multiDisabled = parseShowText("HaliKey Pro firmware 2026-12-21.0\nInputs shorted at boot, so disabled: Paddle Sleeve, PTT Ring, PTT Sleeve");
+  assert.deepEqual(multiDisabled.disabledInputs, ["paddle-sleeve", "ptt-ring", "ptt-sleeve"]);
+
+  const parsedStatus = parseStatusText(proFixture.status);
+  assert.ok(parsedStatus);
+  assert.equal(parsedStatus.product, "pro");
+  assert.equal(parsedStatus.hardware, "v3.0");
+  assert.equal(parsedStatus.firmware, "2026-12-21.0");
+  assert.equal(parsedStatus.deviceId, "JJAY");
+  assert.equal(parsedStatus.usbPid, 0x10cd);
+  assert.deepEqual(parsedStatus.inputsDisabled, ["paddle-sleeve"]);
+
+  // Readback dump from live Pro write test produces 0 diff even when draft message is uppercase
+  const readback = parseDumpText(proFixture.readbackDump, { deviceId: "pro" });
+  assert.deepEqual(readback.warnings, []);
+  assert.equal(readback.preset.settings.mode, "a");
+  assert.equal(readback.preset.settings.wpm, 24);
+  assert.equal(readback.preset.settings.wordWpm, 16);
+  assert.equal(readback.preset.settings.volmode, "all");
+  assert.equal(readback.preset.mappings["ptt-ring"], "msg1");
+  assert.equal(readback.preset.messages["1"], "cq pota de n1rwj <bk>");
+
+  const upperDraft = createEmptyPreset("Upper CW", "", "pro");
+  upperDraft.messages["1"] = "CQ POTA DE N1RWJ <BK>";
+  const diff = computeDiff(upperDraft, {
+    device: "pro",
+    settings: readback.preset.settings,
+    mappings: readback.preset.mappings,
+    messages: readback.preset.messages,
+  });
+  assert.equal(diff.commands.length, 0);
 });

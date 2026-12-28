@@ -2,6 +2,14 @@
 
 This site deploys continuously from `main` without versioned releases. Notable user-facing changes are recorded below by date (newest first).
 
+## 2026-12-28
+
+### Fixed
+
+- Verified live **HaliKey Pro v3.0 (`2026-12-21.0`)** hardware over USB Serial (`VID 0x2E8A`, `PID 0x10CD`), adding golden bench fixture [tests/fixtures/pro-2026-12-21.0.json](tests/fixtures/pro-2026-12-21.0.json) and regression tests.
+- Fixed `parseShowText()` to parse real `2026-12-21.0` boot-short lines (`Inputs shorted at boot, so disabled: Paddle Sleeve` → `["paddle-sleeve"]`).
+- Made CW message diff comparison case-insensitive in `computeDiff()` and `config_context.ts` so writing uppercase CW messages (which HaliKey firmware stores lowercase) produces zero remaining diff on read-back.
+
 ## 2026-12-24
 
 ### Added

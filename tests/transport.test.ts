@@ -6,6 +6,7 @@ import { ReleaseRegistry } from "../src/lib/release_registry.ts";
 import { VirtualHaliKeyPro } from "../src/lib/sim/virtual_device.ts";
 import { CommandApplyError, VirtualTransport, detectCommandError, extractCommandWarnings } from "../src/lib/transport.ts";
 import midiFixture from "./fixtures/midi-2026-12-21.0.json" with { type: "json" };
+import proFixture from "./fixtures/pro-2026-12-21.0.json" with { type: "json" };
 
 test("detectCommandError flags firmware error lines and ignores normal responses", () => {
   assert.equal(detectCommandError("Mode: b"), null);
@@ -15,12 +16,12 @@ test("detectCommandError flags firmware error lines and ignores normal responses
   assert.equal(detectCommandError("Value out of range (5-60)"), "Value out of range (5-60)");
   assert.equal(detectCommandError("Usage: /map <input> <action>"), "Usage: /map <input> <action>");
 
-  // All real 2026-12-21.0 HaliKey MIDI firmware ERROR: lines must be flagged
-  for (const errLine of midiFixture.errorResponses) {
+  // All real 2026-12-21.0 HaliKey MIDI and Pro firmware ERROR: lines must be flagged
+  for (const errLine of [...midiFixture.errorResponses, ...proFixture.errorResponses]) {
     assert.equal(detectCommandError(errLine), errLine);
   }
   // Real WARNING: lines (soft clamps / ignored Pro-only commands) must not abort /save
-  for (const warnLine of midiFixture.warningResponses) {
+  for (const warnLine of [...midiFixture.warningResponses, ...proFixture.warningResponses]) {
     assert.equal(detectCommandError(warnLine), null);
     assert.equal(extractCommandWarnings(warnLine).length, 1);
   }

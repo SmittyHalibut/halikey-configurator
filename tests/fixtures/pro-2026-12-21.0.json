@@ -1,0 +1,31 @@
+{
+  "description": "Sanitized golden bench transcript captured from physical HaliKey Pro v3.0 (JJAY, USB VID 0x2E8A, PID 0x10CD) running unified firmware 2026-12-21.0 with a TRS paddle plugged in (boot-shorting Paddle Sleeve).",
+  "captured": "2026-12-28",
+  "usb": {
+    "vid": "0x2E8A",
+    "pid": "0x10CD",
+    "vendorName": "Halibut Electronics",
+    "productName": "HaliKey Pro_JJAY",
+    "serialNumber": "JJAY"
+  },
+  "show": "HaliKey Pro firmware 2026-12-21.0\nHardware: v3.0 (ID 0.497 of Vcc, ~1.64V on A3)\n  A3 floating test: 0.573 with pull-up, 0.422 with pull-down (of Vcc)\nMode: Iambic B   Paddles: normal   Sidetone: on 450 Hz, 5 ms ramp   Iambic A memory: on\nInputs shorted at boot, so disabled: Paddle Sleeve\nSpeed: 35 wpm, word 35.0 wpm   Weights: 3.00 3.00 7.00\nSpeed knob: 10 to 35 wpm\nMessages: interrupt on, in Software Keyer on\n  1: (empty)\n  2: (empty)\n  3: (empty)\n  4: (empty)\nPTT with key: off, lead 0 ms, hang 250 ms, break-in off\nVolume knob: usb   Menu timeout: 30 s\nDebounce: auto, 1/8 dit = 4.3 ms at 35 wpm (2 to 20 ms)\nDebug: off   Timing: on   LEDs: on, 50%\nSettings: saved, in FRAM\nUSB name: HaliKey Pro-JJAY   Serial number: JJAY\nUSB audio: mounted  rx 0  tx 0 packets  clock correction +0.0 ppm (computer follows us)\n  USB->headphones: level 0 / target 48 frames, 0 glitches (+0 at start-up), 0 overflows\n  I2S: 0 headphone underflows, 0 mic overflows\n  Mic dropped 12635501 (normal when not recording)   Frames 12636000   Core 1 max loop 496 us   Dropped events 0",
+  "dump": "/mode b\n/wpm 35 35\n/wpmmin 10\n/wpmmax 35\n/weights 3 3 7\n/tone 450\n/sidetone on\n/ramp 5\n/amemory on\n/swmsg on\n/swap off\n/map defaults\n/map button-1 msg1\n/map button-2 msg2\n/map button-3 msg3\n/map button-4 msg4\n/map paddle-tip left-paddle\n/map paddle-ring right-paddle\n/map paddle-sleeve none\n/map ptt-tip ptt\n/map ptt-ring none\n/map ptt-sleeve none\n/map ohis-ptt ptt\n/map usb-knob usb-volume\n/map morse-knob morse-volume\n/map speed-knob speed\n/msg 1 \"\"\n/msg 2 \"\"\n/msg 3 \"\"\n/msg 4 \"\"\n/interrupt on\n/volmode usb\n/pttkey off\n/pttlead 0\n/ptthang 250\n/breakin off\n/debounce auto\n/menutimeout 30\n/timing on\n/led on\n/ledbrightness 50\n/debug off\n/save",
+  "readbackDump": "/mode a\n/wpm 24 16\n/wpmmin 15\n/wpmmax 45\n/weights 3.2 3.5 7.5\n/tone 620\n/sidetone on\n/ramp 8\n/amemory off\n/swmsg off\n/swap off\n/map defaults\n/map button-1 msg1\n/map button-2 msg2\n/map button-3 msg3\n/map button-4 msg4\n/map paddle-tip left-paddle\n/map paddle-ring right-paddle\n/map paddle-sleeve none\n/map ptt-tip ptt\n/map ptt-ring msg1\n/map ptt-sleeve none\n/map ohis-ptt ptt\n/map usb-knob usb-volume\n/map morse-knob morse-volume\n/map speed-knob speed\n/msg 1 \"cq pota de n1rwj <bk>\"\n/msg 2 \"\"\n/msg 3 \"\"\n/msg 4 \"\"\n/interrupt on\n/volmode all\n/pttkey on\n/pttlead 20\n/ptthang 350\n/breakin on\n/debounce 8\n/menutimeout 45\n/timing on\n/led on\n/ledbrightness 75\n/debug off\n/save",
+  "status": "status_begin\nproduct=pro\nhw=v3.0\nhw_known=1\nhw_a3_floating=0\nhw_by_sleeve=0\nfw=2026-12-21.0\nreset=power-on\nuptime_ms=264679\nusb_name=HaliKey Pro-JJAY\nusb_serial=JJAY\nusb_pid=0x10cd\nchip_id=0000000000000000\ninputs=button-1,button-2,button-3,button-4,paddle-tip,paddle-ring,paddle-sleeve,ptt-tip,ptt-ring,ptt-sleeve,ohis-ptt\ninputs_disabled=paddle-sleeve\nmode=Iambic B\nstorage=FRAM\nsettings_dirty=0\nsaves=2\nmidi_listening=0\nlegacy_midi_settings=0\ncore1_running=1\nloop1_max_us=329\nengine_events_dropped=0\nusb_audio_mounted=1\nusb_rx_packets=0\nusb_tx_packets=0\nhost_follows=1\nframes=12670704\nusb_glitches=0\nusb_startup_glitches=0\nusb_overflows=0\ni2s_underflows=0\ni2s_overflows=0\nrate_ppb=0\nmic_overflows=12670242\nmic_trimmed=0\nmic_missed_frames=0\nstatus_end",
+  "errorResponses": [
+    "ERROR: modes: a, b, sw, straight",
+    "ERROR: character speed must be 5 to 60 wpm",
+    "ERROR: Speed knob max must be 6 to 60 wpm",
+    "ERROR: Sidetone must be 10 to 4000",
+    "ERROR: Sidetone ramp must be 1 to 20",
+    "ERROR: use 'usb' (computer audio only) or 'all' (everything)",
+    "ERROR: Menu timeout must be 0 to 3600",
+    "ERROR: 'bogus' isn't an input action: none, left-paddle, right-paddle, straight-key, ptt, msg1, msg2, msg3, msg4",
+    "ERROR: 'bogus' isn't an input or knob (/map lists them)",
+    "ERROR: unknown command /unknowncmd.  Try /help"
+  ],
+  "warningResponses": [
+    "WARNING: word speed can't be faster than character speed; using 20",
+    "WARNING: message truncated to 111 characters"
+  ]
+}

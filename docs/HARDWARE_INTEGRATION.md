@@ -1,17 +1,17 @@
 # Hardware Bring-Up & Live WebSerial Integration Guide
 
-This document describes what is already wired up to talk to a real **HaliKey Pro / MIDI+ / MIDI** over USB WebSerial, what has been verified on live HaliKey MIDI (`2026-12-21.0`) hardware, what is inferred from the [HaliKey Pro User's Guide](https://halibut-electronics.github.io/HaliKey-Releases/HaliKey%20Pro%20User%20Guide.pdf) (`2026-12-21.0`), and the exact verification steps once a physical Pro unit is on the bench.
+This document describes what is already wired up to talk to a real **HaliKey Pro / MIDI+ / MIDI** over USB WebSerial, what has been verified on live **HaliKey Pro v3.0** and **HaliKey MIDI v2.0** (`2026-12-21.0`) hardware, and remaining calibration items.
 
 ## Current status: Real vs. Mocked
 
 | Subsystem | Current State | File(s) |
 | --- | --- | --- |
-| USB WebSerial transport | **Implemented** (`VID 0x2E8A`, `PID 0x10CD` / `0x10CC` filter, 115200 baud, sequential command queue, idle-timeout framing, echo stripping) — verified on HaliKey MIDI, pending Pro verification | [src/lib/transport.ts](../src/lib/transport.ts) |
+| USB WebSerial transport | **Verified on HaliKey Pro v3.0 (`0x10CD`) & HaliKey MIDI v2.0 (`0x10CC`)** — 115200 baud, sequential queue, echo stripping, error/warning detection, write + read-back diff=0 | [src/lib/transport.ts](../src/lib/transport.ts) |
 | Virtual HaliKey transport | **Implemented & tested** — in-browser behavioral simulator speaking the same `/command` interface so Practice Mode can be exercised without hardware | [src/lib/transport.ts](../src/lib/transport.ts), [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts) |
-| `/dump` parser & emitter | **Implemented from User Guide** — needs golden transcript from unified firmware | [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts) |
-| `/show` parser | **Best-effort regexes** — exact formatting of firmware/hardware/disabled-inputs lines needs verification on unified firmware | [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts) |
-| Settings ranges, defaults & `/map` names | **Implemented from Sections 9 & 10.4** — a few User Guide edge cases need live confirmation (see below) | [src/lib/model.ts](../src/lib/model.ts), [src/data/devices/](../src/data/devices/index.ts) |
-| OLED menu & LED simulator | **Behavioral model** built from Sections 4.3–4.5 & 10.4 — needs side-by-side comparison with real OLED screens and timings | [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts), [src/lib/panel_svg.ts](../src/lib/panel_svg.ts) |
+| `/dump` parser & emitter | **Verified against live Pro v3.0 & MIDI v2.0 golden fixtures (`2026-12-21.0`)** — 0 parser warnings, 0 remaining diff on read-back | [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts), [tests/fixtures/pro-2026-12-21.0.json](../tests/fixtures/pro-2026-12-21.0.json), [tests/fixtures/midi-2026-12-21.0.json](../tests/fixtures/midi-2026-12-21.0.json) |
+| `/show` & `/status` parsers | **Verified against live Pro v3.0 & MIDI v2.0** — extracts firmware, hardware rev, serial ID, and `Inputs shorted at boot, so disabled:` labels | [src/lib/cli_protocol.ts](../src/lib/cli_protocol.ts) |
+| Settings ranges, defaults & `/map` names | **Verified on live Pro v3.0 & MIDI v2.0** — confirmed `paddle-sleeve` default `none`, `/tone` 10–4000 Hz (default 600), `/weights` dah 1.5–6 / char 1–15 / word 2–30, `/msg` 111-char lowercase | [src/lib/model.ts](../src/lib/model.ts), [src/data/devices/](../src/data/devices/index.ts) |
+| OLED menu & LED simulator | **Behavioral model** built from Sections 4.3–4.5 & 10.4 — ready for side-by-side comparison with real OLED screens and timings | [src/lib/sim/virtual_device.ts](../src/lib/sim/virtual_device.ts), [src/lib/panel_svg.ts](../src/lib/panel_svg.ts) |
 
 ---
 

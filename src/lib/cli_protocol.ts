@@ -235,14 +235,14 @@ export function computeDiff(preset, currentConfig, releaseSchema = null) {
     commands.push(cmd);
   }
 
-  // Messages
+  // Messages (Morse is case-insensitive and HaliKey firmware stores messages lowercase)
   const pMessages = preset?.messages || {};
   const cMessages = currentConfig?.messages || { "1": "", "2": "", "3": "", "4": "" };
   for (const slot of MESSAGE_SLOTS) {
     if (!Object.prototype.hasOwnProperty.call(pMessages, slot)) continue;
     const before = (cMessages[slot] ?? "").trim();
     const after = (pMessages[slot] ?? "").trim();
-    if (before === after) continue;
+    if (before.toLowerCase() === after.toLowerCase()) continue;
     const cmd = commandForMessage(slot, after);
     changes.push({
       kind: "message",
@@ -640,14 +640,30 @@ export function parseShowText(text, { usbPid = null, dumpParsed = null } = {}) {
     }
   }
 
-  const disabledMatch = sanitized.match(/inputs?\s+disabled\s*:\s*([^\r\n]+)/i);
+  // Match both real 2026-12-21.0 format ("Inputs shorted at boot, so disabled: Paddle Sleeve")
+  // and compact/legacy format ("Inputs disabled: paddle-sleeve").
+  const disabledMatch = sanitized.match(/inputs?(?:\s+shorted\s+at\s+boot,?\s+so)?\s+disabled\s*:\s*([^\r\n]+)/i);
   if (disabledMatch) {
     const val = disabledMatch[1].trim();
     if (val && !/^none$/i.test(val)) {
-      info.disabledInputs = val
-        .split(/[,\s]+/)
-        .map((s) => s.trim().toLowerCase())
-        .filter((s) => DIGITAL_INPUT_IDS.includes(s) || KNOB_INPUT_IDS.includes(s));
+      const normalizeInputToken = (rawTok: string) => {
+        const slug = rawTok.trim().toLowerCase().replace(/\s+/g, "-");
+        if (DIGITAL_INPUT_IDS.includes(slug) || KNOB_INPUT_IDS.includes(slug)) return slug;
+        // Handle pluralized human labels like "Paddles Sleeve" -> "paddle-sleeve"
+        const singular = slug.replace(/^paddles-/, "paddle-");
+        if (DIGITAL_INPUT_IDS.includes(singular)) return singular;
+        return null;
+      };
+      const parts = val.includes(",") ? val.split(",") : [val];
+      const parsed = parts.map(normalizeInputToken).filter(Boolean);
+      if (parsed.length > 0) {
+        info.disabledInputs = [...new Set(parsed)];
+      } else {
+        info.disabledInputs = val
+          .split(/[,\s]+/)
+          .map(normalizeInputToken)
+          .filter(Boolean);
+      }
     }
   }
 
