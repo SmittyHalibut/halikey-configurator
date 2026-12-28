@@ -13,7 +13,7 @@ import {
   WEIGHT_BOUNDS,
   formatActionLabel,
 } from "../../model.ts";
-import { encodeMorseDisplay, estimateMessageDurationMs } from "../../sim/morse.ts";
+import { estimateMessageDurationMs } from "../../sim/morse.ts";
 import { renderTrrsDiagrams } from "../../trrs_diagram.ts";
 import type { ConfigViewContext } from "../config_context.ts";
 
@@ -1344,7 +1344,6 @@ export function createMessagesWidget({
     detachedClearBtn: HTMLButtonElement;
     editorBody: HTMLElement;
     input: HTMLInputElement;
-    morseEl: HTMLElement;
     prosignRow: HTMLElement;
     playLocalBtn: HTMLButtonElement;
     hwPlayBtn: HTMLButtonElement | null;
@@ -1452,9 +1451,6 @@ export function createMessagesWidget({
     input.setAttribute("aria-label", `CW Message ${slot}`);
     input.placeholder = `Message ${slot} (e.g. cq pota de n1rwj k) — leave blank to clear`;
 
-    const morseEl = document.createElement("div");
-    morseEl.className = "msg-morse-preview";
-
     const prosignRow = document.createElement("div");
     prosignRow.className = "prosign-chips";
     for (const p of PROSIGN_CHIPS) {
@@ -1526,7 +1522,7 @@ export function createMessagesWidget({
       latestCtx?.setMessage(slot, input.value, { live: true });
     });
 
-    editorBody.append(input, morseEl, prosignRow, actions, diffEl);
+    editorBody.append(input, prosignRow, actions, diffEl);
     card.append(head, detachedNotice, editorBody);
     root.append(card);
 
@@ -1545,7 +1541,6 @@ export function createMessagesWidget({
       detachedClearBtn,
       editorBody,
       input,
-      morseEl,
       prosignRow,
       playLocalBtn,
       hwPlayBtn,
@@ -1617,13 +1612,8 @@ export function createMessagesWidget({
         item.editorBody.hidden = false;
       }
 
-      item.morseEl.textContent = val.trim()
-        ? encodeMorseDisplay(val)
-        : "(No CW characters)";
-
-      // In compact mode (MIDI), collapse prosigns & morse preview on empty unfocused slots
+      // In compact mode (MIDI), collapse prosign chips on empty unfocused slots
       const hideExtras = compact && !val.trim() && document.activeElement !== item.input;
-      item.morseEl.hidden = hideExtras;
       item.prosignRow.hidden = hideExtras;
 
       if (item.btnSelect && item.btnPartial) {

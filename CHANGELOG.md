@@ -13,6 +13,7 @@ This site deploys continuously from `main` without versioned releases. Notable u
 ### Changed
 
 - **Remapped Top Blue Button UX (HaliKey Pro):** remapping a top blue button away from `Send Message N` now updates the row title to `Button N → <Action>`, displays a clear detached-slot notice, and collapses the unused Message editor (unless another physical input still triggers that slot), with 1-click `Edit /msg N (CLI only)…` and `Clear /msg N` controls.
+- Removed the visual dots-and-dashes box beneath each CW message input (audio **Preview audio** remains right underneath for listening to messages).
 
 ### Fixed
 

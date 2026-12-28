@@ -1045,15 +1045,6 @@ body.has-sticky-save-bar .app-shell {
 }
 .msg-card.is-omitted { opacity: 0.66; border-style: dashed; }
 .msg-card.is-changed { border-color: var(--amber); border-width: 2px; }
-.msg-morse-preview {
-  font: 600 0.8rem var(--font-mono);
-  color: var(--muted);
-  word-break: break-word;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 9px;
-}
 .prosign-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 
 .device-tools-grid {
