@@ -260,13 +260,23 @@ function renderConnectionBanner() {
   const pill = $("header-connection-pill");
   if (!banner || !pill) return;
 
-  const { connected, kind, label, deviceId, firmware, isLegacy, busy } = connectionState;
+  const { connected, kind, label, deviceId, firmware, updateAvailable, latestFirmware, isLegacy, busy } = connectionState as any;
   const profile = getDeviceProfile(activeDeviceModel);
   const stateAttr = connected ? (kind === "webserial" ? "usb" : "virtual") : "offline";
 
   pill.dataset.state = stateAttr;
   banner.dataset.state = stateAttr;
   banner.hidden = !connected;
+
+  const updateBtn = $("btn-banner-update");
+  if (updateBtn) {
+    const showUpdate = Boolean(connected && kind === "webserial" && (updateAvailable || isLegacy));
+    updateBtn.hidden = !showUpdate;
+    updateBtn.disabled = Boolean(busy);
+    if (showUpdate) {
+      updateBtn.textContent = latestFirmware ? `Update to ${latestFirmware}` : "Update Firmware";
+    }
+  }
 
   if (!connected) {
     pill.textContent = "Offline";
@@ -504,6 +514,7 @@ for (const pill of simDevicePills) {
 }
 
 // Persistent connection banner & interactive header status pill
+$("btn-banner-update")?.addEventListener("click", () => configurator.openFlasher());
 $("btn-banner-disconnect").addEventListener("click", () => configurator.disconnect());
 $("btn-banner-save").addEventListener("click", () => configurator.saveNow());
 $("btn-banner-open-config").addEventListener("click", () => {

@@ -686,58 +686,55 @@ export function initConfigurator({
       legacyBanner.hidden = true;
     }
 
-    // Update-available or fallback-schema banner
+    // Standalone top-level Firmware Update Available callout (only shown for real updates!)
     const updateBanner = $("update-available-banner");
-    if (connected && !isLegacy && rel && (rel.updateAvailable || rel.source === "bundled-fallback")) {
+    const hasFirmwareUpdate = Boolean(connected && !isLegacy && rel?.updateAvailable);
+    if (hasFirmwareUpdate && rel) {
       updateBanner.hidden = false;
       updateBanner.innerHTML = "";
-      const headRow = document.createElement("div");
-      headRow.className = "row spread";
-      const strong = document.createElement("strong");
-      const p = document.createElement("div");
-      if (rel.updateAvailable) {
-        strong.textContent = `Firmware update available (${rel.requestedVersion} → ${rel.latestVersion})`;
-        const flashBtn = document.createElement("button");
-        flashBtn.type = "button";
-        flashBtn.className = "btn btn-primary btn-sm";
-        flashBtn.textContent = "Update Firmware…";
-        flashBtn.addEventListener("click", () => openFirmwareFlasher());
-        headRow.append(strong, flashBtn);
 
-        const reqCode = document.createElement("code");
-        reqCode.textContent = String(rel.requestedVersion);
-        const flasherLink = document.createElement("a");
-        flasherLink.href = FLASHER_URL;
-        flasherLink.target = "_blank";
-        flasherLink.rel = "noopener";
-        flasherLink.textContent = "Halibut Firmware Updater ↗";
-        const dumpCode = document.createElement("code");
-        dumpCode.textContent = "/dump";
-        p.append(
-          document.createTextNode(`Configurator loaded the ${rel.source === "remote" ? "exact release-tree" : "compatible"} schema for `),
-          reqCode,
-          document.createTextNode(". Update right here or via the "),
-          flasherLink,
-          document.createTextNode(" (export a "),
-          dumpCode,
-          document.createTextNode(" backup first)."),
-        );
-      } else {
-        strong.textContent = `Using bundled schema for firmware ${rel.requestedVersion}`;
-        headRow.append(strong);
-        const pathCode = document.createElement("code");
-        pathCode.textContent = `releases/${rel.requestedVersion}/schema.json`;
-        const resCode = document.createElement("code");
-        resCode.textContent = String(rel.resolvedVersion);
-        p.append(
-          document.createTextNode("No published "),
-          pathCode,
-          document.createTextNode(" was reachable yet; falling back cleanly to the bundled "),
-          resCode,
-          document.createTextNode(" schema."),
-        );
-      }
-      updateBanner.append(headRow, p);
+      const left = document.createElement("div");
+      left.className = "firmware-update-copy";
+
+      const titleRow = document.createElement("div");
+      titleRow.className = "row";
+      const tag = document.createElement("span");
+      tag.className = "firmware-update-tag";
+      tag.textContent = "NEW FIRMWARE";
+      const strong = document.createElement("strong");
+      strong.className = "firmware-update-title";
+      strong.textContent = `Firmware update available: ${rel.requestedVersion} → ${rel.latestVersion}`;
+      titleRow.append(tag, strong);
+
+      const p = document.createElement("div");
+      p.className = "small muted";
+      const dumpCode = document.createElement("code");
+      dumpCode.textContent = "/dump";
+      p.append(
+        document.createTextNode(`Update your ${activeProfile().name} right in your browser (settings are preserved, or export a `),
+        dumpCode,
+        document.createTextNode(" backup first)."),
+      );
+      left.append(titleRow, p);
+
+      const actions = document.createElement("div");
+      actions.className = "row";
+      const backupBtn = document.createElement("button");
+      backupBtn.type = "button";
+      backupBtn.className = "btn btn-secondary btn-sm";
+      backupBtn.textContent = "Export /dump backup";
+      backupBtn.addEventListener("click", () => {
+        updateExportDumpPreview();
+        $("dialog-export-dump").showModal();
+      });
+      const flashBtn = document.createElement("button");
+      flashBtn.type = "button";
+      flashBtn.className = "btn btn-primary";
+      flashBtn.textContent = `Update to ${rel.latestVersion}…`;
+      flashBtn.addEventListener("click", () => openFirmwareFlasher());
+      actions.append(backupBtn, flashBtn);
+
+      updateBanner.append(left, actions);
     } else {
       updateBanner.hidden = true;
     }
@@ -763,6 +760,8 @@ export function initConfigurator({
       deviceModel: deviceShowInfo?.deviceModel ?? activeDeviceId,
       deviceId: deviceShowInfo?.deviceId ?? null,
       firmware: deviceShowInfo?.firmware ?? null,
+      updateAvailable: hasFirmwareUpdate,
+      latestFirmware: rel?.latestVersion ?? null,
       mode: deviceConfig?.settings?.mode ?? null,
       paddleTip: deviceConfig?.mappings?.["paddle-tip"] ?? null,
       isLegacy,

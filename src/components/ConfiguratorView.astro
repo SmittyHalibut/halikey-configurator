@@ -35,6 +35,8 @@ const site = getBuildSiteConfig();
     </div>
   </div>
 
+  <section id="update-available-banner" class="card firmware-update-callout" aria-live="polite" hidden></section>
+
   <div class="page-intro">
     <div>
       <h1 id="config-page-heading">{pro.name} Configurator</h1>
@@ -94,7 +96,6 @@ const site = getBuildSiteConfig();
 
       <div id="device-info-strip" class="device-info-strip" hidden></div>
       <div id="legacy-firmware-banner" class="alert alert-warning" hidden></div>
-      <div id="update-available-banner" class="alert" hidden></div>
       <div id="device-parse-warnings" class="alert alert-warning" hidden></div>
       <p id="conn-status" class="status-msg" role="status"></p>
       <p id="conn-error" class="error-msg" role="alert"></p>

@@ -2,6 +2,16 @@
 
 This site deploys continuously from `main` without versioned releases. Notable user-facing changes are recorded below by date (newest first).
 
+## 2026-12-29
+
+### Changed
+
+- Promoted the **Firmware Update Available** notice out of the Device Connection card into a dedicated, high-visibility top-level callout card with a `NEW FIRMWARE` badge, one-click **Export `/dump` backup**, and **Update to `<version>`…** buttons — plus a matching **Update to `<version>`** action button in the sticky top connection banner.
+
+### Fixed
+
+- Fixed the Simulator's USB Serial ↔ WebMIDI permission explanation and mode-aware Pro visualizer caption to match `transport.kind === "webserial"` on live hardware connections.
+
 ## 2026-12-28
 
 ### Added

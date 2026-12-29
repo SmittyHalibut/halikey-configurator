@@ -584,7 +584,7 @@ export function initSimulator({
     }
 
     const usb = getUsbConnection?.();
-    if (usb?.connected && usb.kind === "usb") {
+    if (usb?.connected && (usb.kind === "webserial" || usb.kind === "usb")) {
       const usbName = usb.label || "your HaliKey";
       btn.textContent = "Enable Live Keying (WebMIDI)";
       btn.classList.add("btn-primary");
@@ -709,7 +709,7 @@ export function initSimulator({
     const cap = $("sim-viz-caption");
     if (!cap) return;
     const usb = getUsbConnection?.();
-    if (usb?.connected && usb.kind === "usb") {
+    if (usb?.connected && (usb.kind === "webserial" || usb.kind === "usb")) {
       if (usb.deviceModel === "pro") {
         if (usb.mode === "b" || usb.mode === "a") {
           const modeName = usb.mode === "a" ? "Iambic A" : "Iambic B";
