@@ -17,6 +17,7 @@ export function initSimulator({
   audioEngine,
   getActiveDevice,
   getActiveRelease,
+  getUsbConnection = () => ({ connected: false, kind: "offline", label: "" }),
   hasSelectedDevice = () => true,
   onSelectDevice = null,
   onMidiDeviceDetected = null,
@@ -30,6 +31,9 @@ export function initSimulator({
   let midiPaused = false;
   let midiAutoScroll = true;
   let serialEventSeq = 0;
+  let monitorEventSeq = 0;
+  let lastSyncedVirtualSeq = 0;
+  let lastExternalMidiTs: number | null = null;
   let mountedDeviceModel = null;
   let panel = null;
   let rafId: number | null = null;
@@ -38,6 +42,37 @@ export function initSimulator({
   const externalMidiState = { dit: false, dah: false, straight: false, ptt: false };
   const serialLines = { tip: false, ring: false };
   const serialLog = [];
+  const midiEvents: Array<{
+    seq: number;
+    on: boolean;
+    note: number;
+    role: string;
+    deltaMs: number | null;
+    source: "sim" | "usb";
+    deviceName?: string;
+  }> = [];
+
+  function syncVirtualMidiEvents() {
+    const vLog = virtualDevice.midiLog || [];
+    if (vLog.length === 0) {
+      lastSyncedVirtualSeq = 0;
+      return;
+    }
+    for (const ev of vLog) {
+      const vSeq = ev.seq ?? 0;
+      if (vSeq <= lastSyncedVirtualSeq) continue;
+      lastSyncedVirtualSeq = vSeq;
+      midiEvents.push({
+        seq: ++monitorEventSeq,
+        on: Boolean(ev.on),
+        note: ev.note,
+        role: ev.role,
+        deltaMs: ev.deltaMs ?? null,
+        source: "sim",
+      });
+      if (midiEvents.length > 250) midiEvents.shift();
+    }
+  }
 
   const ROLE_LABELS = {
     dit: "Note 20 · Left Paddle",
@@ -69,7 +104,7 @@ export function initSimulator({
     }
   }
 
-  function makeLogRow({ seq, on, label, role, detail }) {
+  function makeLogRow({ seq, on, label, role, detail, source = "sim", deviceName = "" }) {
     const row = document.createElement("div");
     row.className = "midi-log-row";
 
@@ -84,7 +119,15 @@ export function initSimulator({
     const noteEl = document.createElement("span");
     noteEl.className = "midi-log-note";
     if (role) noteEl.dataset.role = role;
-    noteEl.textContent = label;
+    if (source === "usb") {
+      const src = document.createElement("span");
+      src.className = "midi-log-source";
+      src.textContent = "USB";
+      if (deviceName) src.title = `Live hardware MIDI from ${deviceName}`;
+      noteEl.append(src, document.createTextNode(label));
+    } else {
+      noteEl.textContent = label;
+    }
 
     const deltaEl = document.createElement("span");
     deltaEl.className = "midi-log-delta";
@@ -97,8 +140,9 @@ export function initSimulator({
   function renderMonitorLog({ force = false } = {}) {
     const logEl = $("sim-midi-log");
     if (!logEl) return;
+    syncVirtualMidiEvents();
     const isSerial = currentSimDeviceId() === "serial";
-    const totalCount = isSerial ? serialEventSeq : (virtualDevice.midiEventSeq || virtualDevice.midiLog.length);
+    const totalCount = isSerial ? serialEventSeq : monitorEventSeq;
 
     if (midiPaused && !force) {
       const unseen = Math.max(0, totalCount - Math.max(0, lastRenderedMidiSeq));
@@ -106,7 +150,7 @@ export function initSimulator({
       return;
     }
 
-    const entries = isSerial ? serialLog : virtualDevice.midiLog;
+    const entries = isSerial ? serialLog : midiEvents;
     const prevScrollTop = logEl.scrollTop;
     const frag = document.createDocumentFragment();
 
@@ -115,7 +159,7 @@ export function initSimulator({
       empty.className = "midi-monitor-empty";
       empty.textContent = isSerial
         ? "Press Tip or Ring above to watch live RS-232 CTS / DSR / DCD transitions."
-        : "Press a paddle, key, or /sendmsg to watch live MoMIDI Note events.";
+        : "Key your physical HaliKey (via WebMIDI) or press a simulated paddle, key, or /sendmsg to watch live MoMIDI Note events.";
       frag.append(empty);
     } else {
       for (const ev of entries) {
@@ -128,7 +172,7 @@ export function initSimulator({
             detail: ev.detail,
           }));
         } else {
-          const roleText = ROLE_LABELS[ev.role] || `Note ${ev.note} · ${ev.role}`;
+          const roleText = ROLE_LABELS[ev.role] || `Note ${ev.note}`;
           const detail = ev.deltaMs !== null && ev.deltaMs !== undefined ? `Δ ${ev.deltaMs} ms` : "—";
           frag.append(makeLogRow({
             seq: ev.seq ?? 0,
@@ -136,6 +180,8 @@ export function initSimulator({
             label: roleText,
             role: ev.role,
             detail,
+            source: ev.source,
+            deviceName: ev.deviceName || "",
           }));
         }
       }
@@ -153,14 +199,16 @@ export function initSimulator({
   }
 
   function formatMonitorPlainText() {
+    syncVirtualMidiEvents();
     const isSerial = currentSimDeviceId() === "serial";
     if (isSerial) {
       return serialLog.map((ev) => `#${String(ev.seq).padStart(3, "0")}  ${ev.on ? "ON " : "OFF"}  ${ev.label.padEnd(10, " ")}  ${ev.detail}`).join("\n");
     }
-    return virtualDevice.midiLog.map((ev) => {
+    return midiEvents.map((ev) => {
       const type = ev.on ? "Note ON " : "Note OFF";
+      const src = ev.source === "usb" ? " [USB]" : "";
       const delta = ev.deltaMs !== null && ev.deltaMs !== undefined ? `  Δ=${String(ev.deltaMs).padStart(4, " ")} ms` : "";
-      return `#${String(ev.seq ?? 0).padStart(3, "0")}  ${type}  Note ${String(ev.note).padStart(2, " ")} (${ev.role.padEnd(8, " ")})${delta}`;
+      return `#${String(ev.seq ?? 0).padStart(3, "0")}  ${type}  Note ${String(ev.note).padStart(2, " ")} (${ev.role.padEnd(8, " ")})${src}${delta}`;
     }).join("\n");
   }
 
@@ -284,7 +332,7 @@ export function initSimulator({
     $("sim-monitor-heading").textContent = isSerial ? "RS-232 Flow Control Monitor" : "MoMIDI Output Monitor";
     $("sim-monitor-desc").textContent = isSerial
       ? "Live FTDI RS-232 flow-control transitions (Tip → CTS for Left Paddle/PTT; Ring → DSR & DCD for Right Paddle)."
-      : "Live MIDI Note events sent by the simulated HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).";
+      : "Live MIDI Note events from the simulated HaliKey and any connected USB HaliKey (Notes 20/21 paddles, 30 straight key / messages, 31 PTT).";
 
     lastRenderedMidiSeq = -1;
     renderMonitorLog({ force: true });
@@ -496,10 +544,50 @@ export function initSimulator({
     leverEl.addEventListener("pointercancel", release);
   }
 
-  // WebMIDI hardware key input (drives the simulator from a physical HaliKey MIDI / MIDI+ / Pro)
-  function bindMidiInputs() {
+  // WebMIDI hardware key input (drives the simulator + MoMIDI monitor from a physical HaliKey MIDI / MIDI+ / Pro)
+  function updateMidiUiState() {
+    const btn = $("btn-sim-midi");
+    const statusEl = $("sim-midi-in-status");
+    const matchBadge = $("sim-midi-match-badge");
+    const chooserStatus = $("sim-chooser-midi-status");
+    if (!btn || !statusEl) return;
+
+    if (midiAccess) {
+      const names = [...midiAccess.inputs.values()].map((i) => i.name || "MIDI device");
+      if (names.length > 0) {
+        btn.textContent = `Live MIDI On (${names.length})`;
+        btn.classList.remove("btn-primary");
+        btn.classList.add("btn-secondary");
+        statusEl.textContent = `Listening to live USB MIDI: ${names.join(", ")} (Notes 20/21/30/31 animate & log below).`;
+        return;
+      }
+      btn.textContent = "Live MIDI Ready (0 devices)";
+      btn.classList.remove("btn-primary");
+      btn.classList.add("btn-secondary");
+      statusEl.textContent = "WebMIDI permission granted — plug in a HaliKey MIDI, MIDI+, or Pro over USB to watch & log live keying.";
+      if (matchBadge) matchBadge.hidden = true;
+      if (chooserStatus) chooserStatus.textContent = "No USB MIDI HaliKey detected yet — plug one in or pick a model below.";
+      return;
+    }
+
+    const usb = getUsbConnection?.();
+    if (usb?.connected && usb.kind === "usb") {
+      const usbName = usb.label || "your HaliKey";
+      btn.textContent = "Enable Live Keying (WebMIDI)";
+      btn.classList.add("btn-primary");
+      btn.classList.remove("btn-secondary");
+      statusEl.textContent = `USB Serial (${usbName}) handles settings, while browsers grant MIDI access separately. Click Enable Live Keying (WebMIDI) once to watch & log its live paddles, key, and PTT here.`;
+    } else {
+      btn.textContent = "Listen to HaliKey (WebMIDI)…";
+      btn.classList.add("btn-primary");
+      btn.classList.remove("btn-secondary");
+      statusEl.textContent = "Plug in a HaliKey MIDI/Pro and click Listen (WebMIDI) to watch live keying, use keyboard ([ Tip, ] Ring, S Sleeve, P PTT), or click pads below.";
+    }
+  }
+
+  function bindMidiInputs({ allowAutoSwitch = false } = {}) {
     if (!midiAccess) return;
-    let names = [];
+    const names: string[] = [];
     let detectedModel = null;
     let detectedName = null;
     for (const input of midiAccess.inputs.values()) {
@@ -517,66 +605,92 @@ export function initSimulator({
         const released = cmd === 0x80 || (cmd === 0x90 && velocity === 0);
         if (!pressed && !released) return;
         // Reflect physical MoMIDI output directly without spoofing unrelated physical jack inputs.
-        if (note === 20) externalMidiState.dit = pressed;
-        else if (note === 21) externalMidiState.dah = pressed;
-        else if (note === 30) externalMidiState.straight = pressed;
-        else if (note === 31) externalMidiState.ptt = pressed;
+        let role = `note-${note}`;
+        if (note === 20) { externalMidiState.dit = pressed; role = "dit"; }
+        else if (note === 21) { externalMidiState.dah = pressed; role = "dah"; }
+        else if (note === 30) { externalMidiState.straight = pressed; role = "straight"; }
+        else if (note === 31) { externalMidiState.ptt = pressed; role = "ptt"; }
+
+        const nowTs = performance.now();
+        const deltaMs = lastExternalMidiTs !== null ? Math.round(nowTs - lastExternalMidiTs) : null;
+        lastExternalMidiTs = nowTs;
+        syncVirtualMidiEvents();
+        midiEvents.push({
+          seq: ++monitorEventSeq,
+          on: pressed,
+          note,
+          role,
+          deltaMs,
+          source: "usb",
+          deviceName: name,
+        });
+        if (midiEvents.length > 250) midiEvents.shift();
+        renderMonitorLog();
       };
     }
-    const btn = $("btn-sim-midi");
     const matchBadge = $("sim-midi-match-badge");
     const chooserStatus = $("sim-chooser-midi-status");
+    updateMidiUiState();
     if (names.length > 0) {
-      btn.textContent = `MIDI Connected (${names.length})`;
-      btn.classList.remove("btn-primary");
-      btn.classList.add("btn-secondary");
-      $("sim-midi-in-status").textContent = `Live HaliKey input listening on: ${names.join(", ")} (MoMIDI Notes 20/21/30/31).`;
       if (detectedModel) {
-        onMidiDeviceDetected?.(detectedModel, detectedName);
+        if (allowAutoSwitch || !hasSelectedDevice?.()) {
+          onMidiDeviceDetected?.(detectedModel, detectedName);
+        }
         if (matchBadge) {
           matchBadge.hidden = false;
-          matchBadge.textContent = `Auto-matched from USB MIDI: ${detectedName}`;
+          matchBadge.textContent = `Live USB MIDI: ${detectedName}`;
         }
         if (chooserStatus) chooserStatus.textContent = `Detected ${detectedName} — opening matching simulator…`;
       } else {
         if (matchBadge) matchBadge.hidden = true;
         if (chooserStatus) chooserStatus.textContent = `Connected MIDI device (${names.join(", ")}) — pick a HaliKey model below to animate.`;
       }
-    } else {
-      btn.textContent = "Connect HaliKey (WebMIDI)…";
-      if (matchBadge) matchBadge.hidden = true;
-      $("sim-midi-in-status").textContent = "WebMIDI ready — plug in a HaliKey MIDI, MIDI+, or Pro over USB to animate paddles live.";
-      if (chooserStatus) chooserStatus.textContent = "No USB MIDI HaliKey detected yet — plug one in or pick a model below.";
     }
   }
 
-  async function requestWebMidiAccess() {
+  async function requestWebMidiAccess({ silent = false, allowAutoSwitch = true } = {}) {
     const chooserStatus = $("sim-chooser-midi-status");
     if (!navigator.requestMIDIAccess) {
-      const msg = "WebMIDI not supported in this browser (try Chrome or Edge).";
-      $("sim-midi-in-status").textContent = msg;
-      if (chooserStatus) chooserStatus.textContent = msg;
+      if (!silent) {
+        const msg = "WebMIDI not supported in this browser (try Chrome or Edge).";
+        $("sim-midi-in-status").textContent = msg;
+        if (chooserStatus) chooserStatus.textContent = msg;
+      }
       return;
     }
     try {
-      midiAccess = await navigator.requestMIDIAccess();
+      midiAccess = await navigator.requestMIDIAccess({ sysex: false });
       midiAccess.onstatechange = () => {
         externalMidiState.dit = false;
         externalMidiState.dah = false;
         externalMidiState.straight = false;
         externalMidiState.ptt = false;
-        bindMidiInputs();
+        bindMidiInputs({ allowAutoSwitch: false });
       };
-      bindMidiInputs();
+      bindMidiInputs({ allowAutoSwitch });
     } catch (err) {
-      const msg = `MIDI error: ${err.message}`;
-      $("sim-midi-in-status").textContent = msg;
-      if (chooserStatus) chooserStatus.textContent = msg;
+      if (!silent) {
+        const msg = `MIDI error: ${err.message}`;
+        $("sim-midi-in-status").textContent = msg;
+        if (chooserStatus) chooserStatus.textContent = msg;
+      }
     }
   }
 
-  $("btn-sim-midi").addEventListener("click", requestWebMidiAccess);
-  $("btn-sim-chooser-midi")?.addEventListener("click", requestWebMidiAccess);
+  async function tryAutoConnectMidi() {
+    if (midiAccess || !navigator.requestMIDIAccess) return;
+    try {
+      const perm = await navigator.permissions?.query?.({ name: "midi" as PermissionName });
+      if (perm?.state === "granted") {
+        await requestWebMidiAccess({ silent: true, allowAutoSwitch: !hasSelectedDevice?.() });
+      }
+    } catch {
+      // Permissions API may not support "midi" in some browsers; leave explicit button ready.
+    }
+  }
+
+  $("btn-sim-midi").addEventListener("click", () => requestWebMidiAccess({ silent: false, allowAutoSwitch: false }));
+  $("btn-sim-chooser-midi")?.addEventListener("click", () => requestWebMidiAccess({ silent: false, allowAutoSwitch: true }));
 
   function updatePaddleVisualizer({ leftActive, rightActive, keyActive, pttActive }) {
     const leftLever = $("viz-lever-left");
@@ -632,7 +746,7 @@ export function initSimulator({
     if (atBottom !== midiAutoScroll) {
       midiAutoScroll = atBottom;
       const isSerial = currentSimDeviceId() === "serial";
-      const total = isSerial ? serialEventSeq : (virtualDevice.midiEventSeq || virtualDevice.midiLog.length);
+      const total = isSerial ? serialEventSeq : monitorEventSeq;
       const unseen = midiPaused ? Math.max(0, total - Math.max(0, lastRenderedMidiSeq)) : 0;
       updateMidiMonitorControls(total, unseen);
     }
@@ -645,7 +759,7 @@ export function initSimulator({
       renderMonitorLog({ force: true });
     } else {
       const isSerial = currentSimDeviceId() === "serial";
-      const total = isSerial ? serialEventSeq : (virtualDevice.midiEventSeq || virtualDevice.midiLog.length);
+      const total = isSerial ? serialEventSeq : monitorEventSeq;
       updateMidiMonitorControls(total, 0);
     }
   });
@@ -673,6 +787,10 @@ export function initSimulator({
   $("btn-sim-midi-clear").addEventListener("click", () => {
     virtualDevice.midiLog = [];
     virtualDevice.midiEventSeq = 0;
+    midiEvents.length = 0;
+    monitorEventSeq = 0;
+    lastSyncedVirtualSeq = 0;
+    lastExternalMidiTs = null;
     serialLog.length = 0;
     serialEventSeq = 0;
     midiAutoScroll = true;
@@ -698,6 +816,7 @@ export function initSimulator({
   });
 
   syncDeviceLayout();
+  updateMidiUiState();
   appendSimCli(`# Virtual ${getDeviceProfile(virtualDevice.deviceModel).name}-${virtualDevice.deviceId} booted (${virtualDevice.firmwareVersion}). Type /help or /show.`);
 
   // --- Real-Time Animation Loop (runs only while Simulator view is active) ---
@@ -853,8 +972,10 @@ export function initSimulator({
       pttActive: virtualDevice.midiState.ptt || externalMidiState.ptt,
     });
 
-    // Sync MIDI log using monotonic event sequence (never freezes when ring buffer wraps!)
-    const curSeq = virtualDevice.midiEventSeq || virtualDevice.midiLog.length;
+    // Sync MIDI log using unified monotonic event sequence (never freezes when ring buffer wraps!)
+    syncVirtualMidiEvents();
+    const isSerialView = currentSimDeviceId() === "serial";
+    const curSeq = isSerialView ? serialEventSeq : monitorEventSeq;
     if (curSeq !== lastRenderedMidiSeq) {
       renderMonitorLog();
     }
@@ -875,10 +996,22 @@ export function initSimulator({
   }
 
   return {
-    refreshDevice: syncDeviceLayout,
+    refreshDevice: () => {
+      syncDeviceLayout();
+      updateMidiUiState();
+    },
+    refreshUsbState: () => {
+      updateMidiUiState();
+      if (isSimActive()) tryAutoConnectMidi();
+    },
     setActive(active: boolean) {
-      if (active) startLoop();
-      else stopLoop();
+      if (active) {
+        updateMidiUiState();
+        tryAutoConnectMidi();
+        startLoop();
+      } else {
+        stopLoop();
+      }
     },
   };
 }

@@ -368,6 +368,8 @@ function renderDeviceBar() {
   }
 }
 
+let simulator: ReturnType<typeof initSimulator> | null = null;
+
 const configurator = initConfigurator({
   virtualDevice,
   audioEngine,
@@ -410,14 +412,16 @@ const configurator = initConfigurator({
     connectionState = { ...connectionState, ...info };
     renderConnectionBanner();
     renderDeviceBar();
+    simulator?.refreshUsbState?.();
   },
 });
 
-const simulator = initSimulator({
+simulator = initSimulator({
   virtualDevice,
   audioEngine,
   getActiveDevice: () => simDeviceModel,
   getActiveRelease: () => (simDeviceModel === activeDeviceModel ? activeReleaseEntry : null),
+  getUsbConnection: () => connectionState,
   hasSelectedDevice: () => hasSelectedDevice || deviceLocked,
   onSelectDevice: (modelId) => {
     selectSimDeviceModel(modelId, { push: true });
