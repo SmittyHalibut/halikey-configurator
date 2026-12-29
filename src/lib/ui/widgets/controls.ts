@@ -46,18 +46,19 @@ export interface HelpPopoverSpec {
   guide?: {
     device: DeviceId;
     section?: string;
+    page?: number;
   };
 }
 
 /**
  * Accessible inline `?` info popover (click or keyboard Enter/Space to toggle;
- * closes on Escape or outside click), with an optional link to the relevant
- * section of the HaliKey Pro or HaliKey MIDI/Serial User's Guide PDF.
+ * closes on Escape or outside click), with an optional deep link (`#page=N`) to
+ * the exact section/page of the HaliKey Pro or HaliKey MIDI/Serial User's Guide PDF.
  */
 export function createInfoPopover(
   title: string,
   body: string,
-  guide?: { device: DeviceId; section?: string },
+  guide?: { device: DeviceId; section?: string; page?: number },
 ): HTMLElement {
   ensurePopoverDismissListener();
   const details = document.createElement("details");
@@ -82,13 +83,12 @@ export function createInfoPopover(
     const dev = DEVICE_CATALOG[guide.device] || DEVICE_CATALOG.pro;
     const link = document.createElement("a");
     link.className = "info-pop-guide-link";
-    link.href = dev.userGuideUrl;
+    link.href = guide.page ? `${dev.userGuideUrl}#page=${guide.page}` : dev.userGuideUrl;
     link.target = "_blank";
     link.rel = "noopener";
     const shortGuideName = dev.id === "pro" ? "HaliKey Pro User's Guide" : "HaliKey User's Guide";
-    link.textContent = guide.section
-      ? `${shortGuideName} (${guide.section}) ↗`
-      : `${shortGuideName} ↗`;
+    const loc = [guide.section, guide.page ? `p. ${guide.page}` : ""].filter(Boolean).join(", ");
+    link.textContent = loc ? `${shortGuideName} (${loc}) ↗` : `${shortGuideName} ↗`;
     card.append(link);
   }
 
@@ -430,7 +430,7 @@ export function createSpeedWidget({
     hasSpeedKnob
       ? "Sends each individual Morse letter at your Character Speed, while stretching the pauses between letters and words to a slower Word Speed. When keying paddles by hand you space characters yourself, so Farnsworth mainly shapes stored CW message playback (/msg 1–4). Turning the front Speed knob scales both speeds together to keep the same feel."
       : "Sends each individual Morse letter at your Message Speed, while stretching the pauses between letters and words to a slower Word Speed. Applies to stored CW message playback (/msg 1–4) only.",
-    { device: deviceModel, section: deviceModel === "pro" ? "§5.2" : "§6.4" },
+    { device: deviceModel, section: deviceModel === "pro" ? "§5.2" : "§6.4", page: deviceModel === "pro" ? 14 : 22 },
   );
   farnLeft.append(farnToggleLbl, farnInfo);
   const farnControls = document.createElement("div");
@@ -499,7 +499,7 @@ export function createSpeedWidget({
     const kInfo = createInfoPopover(
       "Front Speed Knob Range",
       "Sets the slowest WPM (knob turned all the way left) and fastest WPM (knob turned all the way right) for the front Speed knob. At startup HaliKey uses your saved speed until you move the knob; narrowing the range (like 15–25 WPM) gives finer control.",
-      { device: "pro", section: "§4.1 & §5.2" },
+      { device: "pro", section: "§4.1 & §5.2", page: 14 },
     );
     kTitleWrap.append(kTitle, kInfo);
     const kHeadRight = document.createElement("div");
@@ -652,7 +652,7 @@ export function createSpeedWidget({
     createInfoPopover(
       "Morse Weights",
       "Adjusts element lengths in multiples of a single dit: standard Morse uses a 3-dit dah, 3-dit space between letters, and 7-dit space between words. Slight dah weighting (like 3.2–3.4) adds a heavier rhythmic feel.",
-      { device: deviceModel, section: deviceModel === "pro" ? "§5.2" : "§6.4" },
+      { device: deviceModel, section: deviceModel === "pro" ? "§5.2" : "§6.4", page: deviceModel === "pro" ? 14 : 22 },
     ),
   );
   weightsBody.append(weightsHint, rhythmViz, weightsInputsRow, weightBtns);
@@ -783,7 +783,7 @@ export function createPttTimingWidget({
   compact?: boolean;
   deviceModel?: DeviceId;
 }): WidgetHandle {
-  const pttGuide = { device: deviceModel, section: deviceModel === "pro" ? "§5.4" : "§6.4" };
+  const pttGuide = { device: deviceModel, section: deviceModel === "pro" ? "§5.4" : "§6.4", page: deviceModel === "pro" ? 15 : 22 };
   let latestCtx: ConfigViewContext | null = null;
   const root = document.createElement("div");
   root.className = `compound-box ptt-timing-widget${compact ? " is-compact" : ""}`;
@@ -1005,7 +1005,7 @@ export function createLedWidget({
   const ledSwitch = createSettingSwitch("led", "Status LEDs (/led)", "Turn front LEDs on or off.", {
     title: "LED Color Reference (/led)",
     body: "The Status LED mixes colors for active signals: Yellow = keying (or both paddles on MIDI), Red = left paddle, Green = right paddle, Blue = PTT, and a Purple pulse confirms settings were saved. On HaliKey Pro, the four Message LEDs show Blue (ready), Yellow (sending), Green (finished), or Red (empty slot).",
-    guide: { device: deviceModel, section: deviceModel === "pro" ? "§4.4" : "§5.1" },
+    guide: { device: deviceModel, section: deviceModel === "pro" ? "§4.4" : "§5.1", page: 13 },
   });
   const pBright = createPartialKeyToggle("setting", "ledbrightness", "Brightness");
   topRow.append(ledSwitch.element, pBright.element);
@@ -1157,7 +1157,7 @@ export function createJackCardWidget(opts: {
       createInfoPopover(
         "3.5mm TRRS Socket & TRS Plug Safety",
         "Each 3.5mm TRRS socket has three inputs (Tip, Ring 1, and Sleeve) sharing Ring 2 as common ground, so an off-the-shelf CTIA headset splitter gives you paddles on the headphone jack and PTT or a straight key on the mic jack. Note: inserting a standard 3-pole TRS plug shorts Sleeve to ground. HaliKey detects and disables shorted Ring/Sleeve contacts at boot time only — power-cycle HaliKey if you swap to a TRS plug while Sleeve is mapped.",
-        { device: (deviceModel as DeviceId) || "pro", section: deviceModel === "pro" ? "§3.6–3.7" : "§3.3.2 & §3.4" },
+        { device: (deviceModel as DeviceId) || "pro", section: deviceModel === "pro" ? "§3.6–3.7" : "§3.3.2 & §3.4", page: 10 },
       ),
     );
   }
@@ -1286,7 +1286,7 @@ export function createJackCardWidget(opts: {
         {
           title: "PTT on Tip (/ptttip — HaliKey MIDI)",
           body: "Original HaliKey MIDI has two inputs (Tip and Ring), so Tip sends both Left Paddle (Note 20) and PTT (Note 31) by default. Your radio software uses whichever fits the mode — paddle in CW mode, PTT in Phone mode — allowing a foot switch wired in parallel on Tip without swapping cables. Turn off if you don't want Tip to assert PTT.",
-          guide: { device: "midi", section: "§3.3.1" },
+          guide: { device: "midi", section: "§3.3.1", page: 8 },
         },
       )
     : null;
@@ -1301,7 +1301,7 @@ export function createJackCardWidget(opts: {
         {
           title: "Swap Paddles (/swap)",
           body: "Swaps Left Paddle (Dit) and Right Paddle (Dah) wherever they are mapped — handy if your paddle cable is wired backward or you key left-handed.",
-          guide: { device: (deviceModel as DeviceId) || "pro", section: deviceModel === "pro" ? "§5.2" : "§6.4" },
+          guide: { device: (deviceModel as DeviceId) || "pro", section: deviceModel === "pro" ? "§5.2" : "§6.4", page: deviceModel === "pro" ? 14 : 22 },
         },
       )
     : null;
@@ -1810,6 +1810,7 @@ export function createMessagesWidget({
  */
 export function createAdvancedDiagnosticsDrawer(deviceModel: DeviceId = "pro"): WidgetHandle {
   const refSection = deviceModel === "pro" ? "§10.4" : "§6.4";
+  const refPage = deviceModel === "pro" ? 24 : 22;
   let latestCtx: ConfigViewContext | null = null;
   const details = document.createElement("details");
   details.className = "card adv-drawer";
@@ -1858,7 +1859,7 @@ export function createAdvancedDiagnosticsDrawer(deviceModel: DeviceId = "pro"): 
     createInfoPopover(
       "Contact Debounce (/debounce)",
       "Filters mechanical contact bounce on paddles, straight keys, and foot switches. Auto scales smoothly to 1/8 of a dit (2–20 ms) based on your WPM. Only switch to Fixed ms if you have a bouncy mechanical switch or want 0 ms for a clean external electronic keyer.",
-      { device: deviceModel, section: refSection },
+      { device: deviceModel, section: refSection, page: refPage },
     ),
   );
   const debSub = document.createElement("div");
@@ -1928,7 +1929,7 @@ export function createAdvancedDiagnosticsDrawer(deviceModel: DeviceId = "pro"): 
     createInfoPopover(
       "OLED Configuration Menu (/menutimeout)",
       "Hold Msg 1 + Msg 4 together for 1 second to open or close the on-device OLED menu (Msg 1 = Back, 2 = Down, 3 = Up, 4 = Enter). Keying and audio keep working normally while the menu is open. Set to 0 to never auto-close.",
-      { device: "pro", section: "§4.5" },
+      { device: "pro", section: "§4.5", page: 13 },
     ),
   );
   const menuSub = document.createElement("div");
@@ -1978,7 +1979,7 @@ export function createAdvancedDiagnosticsDrawer(deviceModel: DeviceId = "pro"): 
     {
       title: "MoMIDI Timing Metadata (/timing)",
       body: "Includes millisecond timing metadata alongside outgoing MoMIDI key events so supporting remote radio apps (like NetKeyer) can preserve crisp Morse spacing across internet jitter. Leave On unless troubleshooting software that expects bare MIDI note events.",
-      guide: { device: deviceModel, section: refSection },
+      guide: { device: deviceModel, section: refSection, page: refPage },
     },
   );
   const debugSwitch = createSettingSwitch(
@@ -1988,7 +1989,7 @@ export function createAdvancedDiagnosticsDrawer(deviceModel: DeviceId = "pro"): 
     {
       title: "Verbose Serial Debug Log (/debug)",
       body: "Prints live input-edge and message diagnostics to the USB serial console — helpful when troubleshooting wiring or capturing a support transcript. Keep Off during normal operating.",
-      guide: { device: deviceModel, section: deviceModel === "pro" ? "§10.3" : "§6.3" },
+      guide: { device: deviceModel, section: deviceModel === "pro" ? "§10.3" : "§6.3", page: deviceModel === "pro" ? 23 : 21 },
     },
   );
 

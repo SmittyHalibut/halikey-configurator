@@ -7,6 +7,7 @@ This site deploys continuously from `main` without versioned releases. Notable u
 ### Changed
 
 - Promoted the **Firmware Update Available** notice out of the Device Connection card into a dedicated, high-visibility top-level callout card with a `NEW FIRMWARE` badge, one-click **Export `/dump` backup**, and **Update to `<version>`…** buttons — plus a matching **Update to `<version>`** action button in the sticky top connection banner.
+- Deep-linked every User's Guide section link (inside all `?` help popovers and the HaliKey Serial software table) directly to its exact PDF page via `#page=<N>` (e.g. `§5.4, p. 15`).
 
 ### Fixed
 
