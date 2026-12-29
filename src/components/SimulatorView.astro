@@ -124,8 +124,10 @@ const pro = DEVICE_CATALOG.pro;
         </div>
         <div id="sim-midi-in-status" class="small muted">Connect your physical HaliKey MIDI/Pro via WebMIDI above, use keyboard (<code>[</code> Tip, <code>]</code> Ring, <code>S</code> Sleeve, <code>P</code> PTT), or hold buttons below.</div>
 
-        <div class="paddle-viz-box" aria-label="Live paddle and key animation">
+        <div class="paddle-viz-box" aria-label="Live paddle, key, and CW ribbon visualizer">
           <Fragment set:html={iambicPaddleSvg} />
+          <canvas id="sim-cw-ribbon" class="cw-ribbon-canvas" height="40" aria-label="Live scrolling CW keying and PTT ribbon"></canvas>
+          <div id="sim-viz-caption" class="small muted sim-viz-caption" hidden></div>
         </div>
 
         <div class="key-pad-grid">

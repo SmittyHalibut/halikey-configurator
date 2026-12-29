@@ -17,7 +17,14 @@ export function initSimulator({
   audioEngine,
   getActiveDevice,
   getActiveRelease,
-  getUsbConnection = () => ({ connected: false, kind: "offline", label: "" }),
+  getUsbConnection = (): {
+    connected: boolean;
+    kind: string;
+    label: string;
+    deviceModel?: string | null;
+    mode?: string | null;
+    paddleTip?: string | null;
+  } => ({ connected: false, kind: "offline", label: "" }),
   hasSelectedDevice = () => true,
   onSelectDevice = null,
   onMidiDeviceDetected = null,
@@ -40,8 +47,14 @@ export function initSimulator({
   const latchedInputs = new Set<string>();
   const heldKeyInputs = new Set<string>();
   const externalMidiState = { dit: false, dah: false, straight: false, ptt: false };
+  let sawExternalNote30 = false;
+  let sawExternalPaddles = false;
   const serialLines = { tip: false, ring: false };
   const serialLog = [];
+  const ribbonKeySegs: Array<{ start: number; end: number | null }> = [];
+  const ribbonPttSegs: Array<{ start: number; end: number | null }> = [];
+  let ribbonKeyOn = false;
+  let ribbonPttOn = false;
   const midiEvents: Array<{
     seq: number;
     on: boolean;
@@ -606,9 +619,9 @@ export function initSimulator({
         if (!pressed && !released) return;
         // Reflect physical MoMIDI output directly without spoofing unrelated physical jack inputs.
         let role = `note-${note}`;
-        if (note === 20) { externalMidiState.dit = pressed; role = "dit"; }
-        else if (note === 21) { externalMidiState.dah = pressed; role = "dah"; }
-        else if (note === 30) { externalMidiState.straight = pressed; role = "straight"; }
+        if (note === 20) { externalMidiState.dit = pressed; if (pressed) sawExternalPaddles = true; role = "dit"; }
+        else if (note === 21) { externalMidiState.dah = pressed; if (pressed) sawExternalPaddles = true; role = "dah"; }
+        else if (note === 30) { externalMidiState.straight = pressed; if (pressed) sawExternalNote30 = true; role = "straight"; }
         else if (note === 31) { externalMidiState.ptt = pressed; role = "ptt"; }
 
         const nowTs = performance.now();
@@ -691,6 +704,155 @@ export function initSimulator({
 
   $("btn-sim-midi").addEventListener("click", () => requestWebMidiAccess({ silent: false, allowAutoSwitch: false }));
   $("btn-sim-chooser-midi")?.addEventListener("click", () => requestWebMidiAccess({ silent: false, allowAutoSwitch: true }));
+
+  function updateVizCaption() {
+    const cap = $("sim-viz-caption");
+    if (!cap) return;
+    const usb = getUsbConnection?.();
+    if (usb?.connected && usb.kind === "usb") {
+      if (usb.deviceModel === "pro") {
+        if (usb.mode === "b" || usb.mode === "a") {
+          const modeName = usb.mode === "a" ? "Iambic A" : "Iambic B";
+          cap.textContent = `Your HaliKey Pro is in ${modeName} mode — keying runs in hardware and sends Note 30 (shown on KEY / TX and the CW ribbon above). Individual paddle blades only animate in Software Keyer mode or when clicking above.`;
+          cap.hidden = false;
+          return;
+        }
+        if (usb.mode === "straight") {
+          cap.textContent = "Your HaliKey Pro is in Straight Key mode — sends Note 30 directly (shown on KEY / TX and the CW ribbon above).";
+          cap.hidden = false;
+          return;
+        }
+        if (usb.mode === "sw") {
+          cap.textContent = "Your HaliKey Pro is in Software Keyer mode (Notes 20 & 21) — physical paddles animate the blades above and the CW ribbon.";
+          cap.hidden = false;
+          return;
+        }
+      } else if (usb.paddleTip === "straight-key") {
+        cap.textContent = "Your HaliKey Tip is mapped to Straight Key (Note 30) — shown on KEY / TX and the CW ribbon above.";
+        cap.hidden = false;
+        return;
+      }
+    }
+    if (sawExternalNote30 && !sawExternalPaddles) {
+      cap.textContent = "Receiving Note 30 over USB MIDI (hardware keyer, straight key, or /sendmsg) — shown on KEY / TX and the CW ribbon above. Paddle blades animate for Notes 20/21 or clicks above.";
+      cap.hidden = false;
+      return;
+    }
+    cap.hidden = true;
+  }
+
+  function recordRibbonState(segs: Array<{ start: number; end: number | null }>, wasOn: boolean, isOn: boolean, now: number) {
+    if (isOn && !wasOn) {
+      segs.push({ start: now, end: null });
+    } else if (!isOn && wasOn && segs.length > 0) {
+      const last = segs[segs.length - 1];
+      if (last.end === null) last.end = now;
+    }
+    const cutoff = now - 4500;
+    while (segs.length > 0 && segs[0].end !== null && segs[0].end < cutoff) {
+      segs.shift();
+    }
+  }
+
+  function drawCwRibbon(now: number, { keyActive, pttActive, isSerial }: { keyActive: boolean; pttActive: boolean; isSerial: boolean }) {
+    recordRibbonState(ribbonKeySegs, ribbonKeyOn, keyActive, now);
+    ribbonKeyOn = keyActive;
+    recordRibbonState(ribbonPttSegs, ribbonPttOn, pttActive, now);
+    ribbonPttOn = pttActive;
+
+    const canvas = $("sim-cw-ribbon") as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const cssW = canvas.clientWidth;
+    if (cssW <= 0) return;
+    const cssH = 40;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx2d = canvas.getContext("2d");
+    if (!ctx2d) return;
+
+    ctx2d.save();
+    ctx2d.scale(dpr, dpr);
+
+    // Background
+    ctx2d.fillStyle = "#080e1c";
+    ctx2d.fillRect(0, 0, cssW, cssH);
+
+    const gutterW = 46;
+    const plotW = Math.max(40, cssW - gutterW - 6);
+    const windowMs = 3600;
+    const pxPerMs = plotW / windowMs;
+    const rightX = gutterW + plotW;
+
+    // Subtle scrolling 500ms vertical gridlines
+    ctx2d.strokeStyle = "rgba(100, 116, 139, 0.16)";
+    ctx2d.lineWidth = 1;
+    const gridStep = 500;
+    const firstTick = Math.floor((now - windowMs) / gridStep) * gridStep;
+    ctx2d.beginPath();
+    for (let t = firstTick; t <= now; t += gridStep) {
+      const x = rightX - (now - t) * pxPerMs;
+      if (x >= gutterW && x <= rightX) {
+        ctx2d.moveTo(x, 2);
+        ctx2d.lineTo(x, cssH - 2);
+      }
+    }
+    ctx2d.stroke();
+
+    // Horizontal track divider
+    ctx2d.strokeStyle = "rgba(100, 116, 139, 0.2)";
+    ctx2d.beginPath();
+    ctx2d.moveTo(gutterW, 21.5);
+    ctx2d.lineTo(rightX, 21.5);
+    ctx2d.stroke();
+
+    // Track labels in left gutter
+    ctx2d.font = "700 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx2d.textBaseline = "middle";
+    ctx2d.fillStyle = keyActive ? "#86efac" : "#64748b";
+    ctx2d.fillText(isSerial ? "CTS" : "KEY", 8, 12);
+    ctx2d.fillStyle = pttActive ? "#93c5fd" : "#64748b";
+    ctx2d.fillText(isSerial ? "DSR" : "PTT", 8, 30);
+
+    // Helper to draw horizontal pulse segments clipped to plot region
+    const drawTrack = (
+      segs: Array<{ start: number; end: number | null }>,
+      y: number,
+      h: number,
+      fill: string,
+      stroke: string,
+    ) => {
+      ctx2d.fillStyle = fill;
+      ctx2d.strokeStyle = stroke;
+      ctx2d.lineWidth = 1;
+      for (const seg of segs) {
+        const sMs = Math.max(seg.start, now - windowMs);
+        const eMs = seg.end === null ? now : Math.min(seg.end, now);
+        if (eMs <= sMs) continue;
+        const x1 = rightX - (now - sMs) * pxPerMs;
+        const x2 = rightX - (now - eMs) * pxPerMs;
+        const w = Math.max(2, x2 - x1);
+        ctx2d.fillRect(x1, y, w, h);
+        ctx2d.strokeRect(x1 + 0.5, y + 0.5, Math.max(1, w - 1), h - 1);
+      }
+    };
+
+    drawTrack(ribbonKeySegs, 5, 13, "rgba(34, 197, 94, 0.85)", "#86efac");
+    drawTrack(ribbonPttSegs, 25, 10, "rgba(59, 130, 246, 0.82)", "#93c5fd");
+
+    // Live playhead cursor at right edge
+    ctx2d.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx2d.beginPath();
+    ctx2d.moveTo(rightX + 0.5, 2);
+    ctx2d.lineTo(rightX + 0.5, cssH - 2);
+    ctx2d.stroke();
+
+    ctx2d.restore();
+  }
 
   function updatePaddleVisualizer({ leftActive, rightActive, keyActive, pttActive }) {
     const leftLever = $("viz-lever-left");
@@ -910,8 +1072,25 @@ export function initSimulator({
       ));
     }
 
-    // Update visual enclosure
-    panel.update({ oled, leds, knobs: virtualDevice.knobs });
+    // Update visual enclosure (reflect live USB MIDI on Status LED & OHIS TX LED too)
+    const effectiveLeds = { ...leds };
+    if (extKeyActive || externalMidiState.ptt) {
+      if (!effectiveLeds.status || effectiveLeds.status === "off") {
+        if (externalMidiState.straight || (externalMidiState.dit && externalMidiState.dah)) {
+          effectiveLeds.status = "yellow";
+        } else if (externalMidiState.dit) {
+          effectiveLeds.status = "red";
+        } else if (externalMidiState.dah) {
+          effectiveLeds.status = "green";
+        } else if (externalMidiState.ptt) {
+          effectiveLeds.status = "blue";
+        }
+      }
+      if (externalMidiState.straight) {
+        effectiveLeds.ohisYellow = true;
+      }
+    }
+    panel.update({ oled, leds: effectiveLeds, knobs: virtualDevice.knobs });
 
     // Update labels & readouts
     $("sim-device-id-label").textContent = `ID: ${virtualDevice.deviceId} · fw ${virtualDevice.firmwareVersion}${virtualDevice.dirty ? " · unsaved (auto-saves in 15s)" : ""}`;
@@ -965,16 +1144,25 @@ export function initSimulator({
       const role = pill.dataset.role;
       pill.classList.toggle("is-on", Boolean(virtualDevice.midiState[role] || externalMidiState[role]));
     }
+    const isSerialView = currentSimDeviceId() === "serial";
+    const vizKeyActive = isSerialView
+      ? serialLines.tip
+      : Boolean(virtualDevice.midiState.straight || virtualDevice.midiState.dit || virtualDevice.midiState.dah || virtualDevice.sidetoneActive || extKeyActive);
+    const vizPttActive = isSerialView
+      ? serialLines.ring
+      : Boolean(virtualDevice.midiState.ptt || externalMidiState.ptt);
+
     updatePaddleVisualizer({
-      leftActive: virtualDevice._effectiveInputActive("paddle-tip") || virtualDevice.midiState.dit || externalMidiState.dit,
-      rightActive: virtualDevice._effectiveInputActive("paddle-ring") || virtualDevice.midiState.dah || externalMidiState.dah,
-      keyActive: virtualDevice.midiState.straight || virtualDevice.midiState.dit || virtualDevice.midiState.dah || virtualDevice.sidetoneActive || extKeyActive,
-      pttActive: virtualDevice.midiState.ptt || externalMidiState.ptt,
+      leftActive: isSerialView ? serialLines.tip : (virtualDevice._effectiveInputActive("paddle-tip") || virtualDevice.midiState.dit || externalMidiState.dit),
+      rightActive: isSerialView ? serialLines.ring : (virtualDevice._effectiveInputActive("paddle-ring") || virtualDevice.midiState.dah || externalMidiState.dah),
+      keyActive: vizKeyActive,
+      pttActive: vizPttActive,
     });
+    drawCwRibbon(now, { keyActive: vizKeyActive, pttActive: vizPttActive, isSerial: isSerialView });
+    updateVizCaption();
 
     // Sync MIDI log using unified monotonic event sequence (never freezes when ring buffer wraps!)
     syncVirtualMidiEvents();
-    const isSerialView = currentSimDeviceId() === "serial";
     const curSeq = isSerialView ? serialEventSeq : monitorEventSeq;
     if (curSeq !== lastRenderedMidiSeq) {
       renderMonitorLog();

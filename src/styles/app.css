@@ -305,12 +305,11 @@ a:hover { text-decoration: underline; }
   cursor: not-allowed;
 }
 
-.sim-model-bar {
+.card.sim-model-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 10px 14px;
   padding: 12px 16px;
 }
 
@@ -1386,6 +1385,18 @@ body.has-sticky-save-bar .app-shell {
   width: 100%;
   max-height: 152px;
   display: block;
+}
+.cw-ribbon-canvas {
+  width: 100%;
+  height: 40px;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid rgba(100, 116, 139, 0.28);
+}
+.sim-viz-caption {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  padding-top: 2px;
 }
 .paddle-lever {
   transition: transform 42ms ease-out;

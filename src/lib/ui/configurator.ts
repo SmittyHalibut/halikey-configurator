@@ -760,8 +760,11 @@ export function initConfigurator({
       connected,
       kind: transport?.kind ?? "offline",
       label: transport?.label ?? "Offline",
+      deviceModel: deviceShowInfo?.deviceModel ?? activeDeviceId,
       deviceId: deviceShowInfo?.deviceId ?? null,
       firmware: deviceShowInfo?.firmware ?? null,
+      mode: deviceConfig?.settings?.mode ?? null,
+      paddleTip: deviceConfig?.mappings?.["paddle-tip"] ?? null,
       isLegacy,
       busy,
     });
